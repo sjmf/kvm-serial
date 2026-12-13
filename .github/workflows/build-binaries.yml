@@ -282,11 +282,19 @@ jobs:
         ls -lh KVM-Serial-${{ env.VERSION }}-x86_64.AppImage
         chmod +x "KVM-Serial-${{ env.VERSION }}-x86_64.AppImage"
 
+    - name: Build Debian package
+      run: |
+        # Package version comes from pyproject.toml; the filename matches the other assets
+        scripts/build-deb.sh dist/kvm-gui "KVM-Serial-${{ env.VERSION }}-amd64.deb"
+        dpkg-deb --info "KVM-Serial-${{ env.VERSION }}-amd64.deb"
+
     - name: Upload Linux artifacts
       uses: actions/upload-artifact@v4
       with:
         name: kvm-serial-linux
-        path: KVM-Serial-${{ env.VERSION }}-x86_64.AppImage
+        path: |
+          KVM-Serial-${{ env.VERSION }}-x86_64.AppImage
+          KVM-Serial-${{ env.VERSION }}-amd64.deb
 
   upload-release-assets:
     needs: [build-macos-intel, build-macos-arm, build-windows, build-linux]
