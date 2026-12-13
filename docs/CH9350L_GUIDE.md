@@ -72,6 +72,8 @@ Out of the box, all switches are set to 1 (HIGH). The silkscreen on the front re
 
 Set **SEL = 0** (OFF) to configure the module as a UC. kvm-serial is the LC.
 
+<a id="working-states"></a>
+
 ### S0 / S1 — Working state
 
 The working state determines what USB HID descriptors the UC presents to the target machine

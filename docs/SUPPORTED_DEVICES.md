@@ -9,7 +9,9 @@ The CH9329 is a command-driven chip where the host sends HID reports over UART a
 - Simple command-style protocol
 - 4095x4095 12-bit absolute mouse coordinate space
 - Relative mouse support
-- Keyboard boot protocol
+- Known limitation: reported not to work in the firmware of some older PCs that use legacy BIOS or UEFI CSM
+  ([#35](https://github.com/sjmf/kvm-serial/issues/35)). The chip does not appear to advertise USB HID
+  boot-protocol support, which that firmware requires. Use CH9350L state 2 for BIOS/UEFI access.
 
 Protocol reference: [CH9329 Protocol](CH9329_PROTO.md)
 
