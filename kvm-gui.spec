@@ -91,6 +91,28 @@ a = Analysis(
     noarchive=False,
 )
 
+if sys.platform.startswith('linux'):
+    # QtMultimedia's GStreamer mediaservice plugins (libgstcamerabin.so etc.) load
+    # GStreamer element plugins from the *host* system (/usr/lib/.../gstreamer-1.0),
+    # and those link against the host's libgstvideo/libgstaudio. If we bundle the
+    # build machine's libgstreamer/libgstbase/glib, they shadow the host copies via
+    # LD_LIBRARY_PATH, and a newer host fails with undefined symbols (e.g.
+    # gst_context_get_task_pool, g_sort_array). The camerabin plugin then fails to
+    # load and QCameraInfo.availableCameras() returns nothing. The forked
+    # gst-plugin-scanner inherits the same path and blacklists host plugins in the
+    # user's registry cache. Always use the host's copies of these libraries.
+    _host_lib_prefixes = (
+        'libgst',  # libgstreamer, libgstbase, libgstvideo, libgstaudio, ...
+        'libglib-2.0.so',
+        'libgobject-2.0.so',
+        'libgmodule-2.0.so',
+        'libgthread-2.0.so',
+        'libgio-2.0.so',
+        'libfontconfig.so',
+        'libfreetype.so',
+    )
+    a.binaries = [b for b in a.binaries if not b[0].startswith(_host_lib_prefixes)]
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 # Platform-specific build configuration
