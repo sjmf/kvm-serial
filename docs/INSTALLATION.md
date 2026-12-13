@@ -135,9 +135,19 @@ If the driver isn't loaded, it should automatically load when you connect the de
 2. Verify the USB connection: `lsusb` (look for your device)
 3. Ensure the kernel module is available: `modinfo cp210x` (or relevant module)
 
+### Debian package (Ubuntu/Debian)
+
+Each [release](https://github.com/sjmf/kvm-serial/releases/latest/) includes a `.deb` for amd64. Installing it with `apt` also pulls in the GStreamer and system libraries listed below, so you can skip the next section:
+
+```bash
+sudo apt install ./KVM-Serial-v*-amd64.deb
+```
+
+This installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
+
 ### System Dependencies
 
-Install required system libraries for PyQt5 and QtMultimedia.
+Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` installs them automatically.
 
 On Linux, Qt5 captures video through GStreamer. Its `camerabin` element (in the "bad" plugin set) and `v4l2src` (in the "good" set) are both required. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
 
