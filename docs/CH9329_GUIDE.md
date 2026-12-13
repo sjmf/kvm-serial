@@ -151,6 +151,15 @@ See [MODES.md](MODES.md) for a full comparison of capture modes and their trade-
 - Check baud rate: kvm-serial defaults to 9600 bps which matches the CH9329 factory default.
   If the chip has been reconfigured to a different baud rate, pass `--baud <rate>`.
 
+### No keyboard/mouse response in BIOS or UEFI setup
+
+- CH9329 has been reported not to work in the firmware of some older PCs, such as HP ProDesk G4
+  minis, when they use legacy BIOS or UEFI CSM ([#35](https://github.com/sjmf/kvm-serial/issues/35)).
+  That firmware only accepts USB HID boot-protocol keyboards and relative mice, and the CH9329
+  does not appear to advertise boot-protocol support.
+- For BIOS/UEFI access on these machines, use a CH9350L in **state 2** (BIOS keyboard + relative
+  mouse). See the [CH9350L User Guide](CH9350L_GUIDE.md#working-states).
+
 ### Keyboard input not captured on the host
 
 - On macOS, pynput requires **Input Monitoring** permission (System Settings → Privacy & Security).

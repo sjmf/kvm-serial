@@ -76,6 +76,12 @@ Pre-assembled cables and modules are available from eBay and AliExpress:
 
 You can build your own by soldering a bridge chip to a UART transceiver chip (e.g. SILabs CP2102 or CH340).
 
+**Which chip?** CH9329 is the simpler option and works well once an operating system has booted.
+If you need BIOS/UEFI setup screens or boot menus on older machines, choose **CH9350L** and set it
+to [state 2](docs/CH9350L_GUIDE.md#working-states) (BIOS keyboard + relative mouse).
+CH9329 has been reported not to work in the firmware of some older PCs that use legacy BIOS or
+UEFI CSM ([#35](https://github.com/sjmf/kvm-serial/issues/35)).
+
 ### Video Capture Card
 
 You also need a capture card that takes the display output from your remote machine and presents it
@@ -156,6 +162,11 @@ Mouse capture is provided using the parameter `--mouse` (`-e`). Appropriate syst
 For live video, use the GUI (`kvm-gui`). See [MODES.md](docs/MODES.md) for keyboard capture mode options.
 
 ## Troubleshooting
+
+**Keyboard/mouse don't work in BIOS or UEFI setup**:
+some older PCs' firmware, especially in legacy BIOS or UEFI CSM mode, only accepts USB boot-protocol keyboards and relative mice.
+CH9329 has been reported not to work there ([#35](https://github.com/sjmf/kvm-serial/issues/35)).
+Use a CH9350L in state 2 instead: see the [CH9350L User Guide](docs/CH9350L_GUIDE.md#working-states).
 
 **Permissions errors on Linux**:
 if your system user does not have serial write permissions (resulting in a permission error), you can add your user to the `dialout` group: e.g. `sudo usermod -a -G dialout $USER`. You must fully log out of the system to apply the change.
