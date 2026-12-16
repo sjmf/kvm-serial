@@ -119,6 +119,20 @@ python -m kvm_serial
 5. Click in the video window — your keyboard and mouse are now forwarded to the remote machine.
 6. Use **File → Save Configuration** to persist your settings.
 
+Settings are saved to `kvm_settings.ini` in your per-user config directory:
+
+| Platform | Location |
+|----------|----------|
+| Linux | `~/.config/kvm-serial/` (or `$XDG_CONFIG_HOME/kvm-serial/`) |
+| macOS | `~/Library/Preferences/kvm-serial/` |
+| Windows | `%LOCALAPPDATA%\kvm-serial\` |
+
+Your answer to the first-launch "Check for updates?" prompt is saved to the same file, in its own
+`[Updates]` section, as soon as you choose. See [Checking for updates](https://github.com/sjmf/kvm-serial#checking-for-updates).
+
+To use a different file, set `KVM_SERIAL_CONFIG` to its path. Versions before 1.6.0 saved
+`.kvm_settings.ini` in the directory the app was started from, and it isn't read any more.
+
 ---
 
 ## Step 4 (alternative) — Headless / CLI

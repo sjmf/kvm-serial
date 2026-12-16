@@ -18,10 +18,10 @@ jobs:
       id-token: write  # Required for OIDC
     
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
         python-version: '3.10'
     
@@ -43,14 +43,30 @@ jobs:
       contents: write  # Required for creating releases
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
+
+    # Pre-release tags (PEP 440 a/b/rc, e.g. v1.6.0rc1) become GitHub pre-releases and never
+    # "latest": the in-app update checker reads releases/latest, which skips pre-releases, so
+    # installed copies aren't offered them. build-binaries.yml's upload keeps this flag.
+    - name: Detect pre-release
+      id: kind
+      run: |
+        if [[ "$GITHUB_REF_NAME" =~ (a|b|rc)[0-9]+$ ]]; then
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          echo "make_latest=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          echo "make_latest=true" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.ref_name }}
         name: ${{ github.ref_name }}
         generate_release_notes: true
+        prerelease: ${{ steps.kind.outputs.prerelease }}
+        make_latest: ${{ steps.kind.outputs.make_latest }}
 
   trigger-binary-builds:
     needs: create-release

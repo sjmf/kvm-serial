@@ -23,8 +23,8 @@ def generate_index() -> None:
 
     # Asset URLs need to be absolute for docs site
     content = content.replace(
-        'src="assets/icon.png"',
-        'src="https://raw.githubusercontent.com/sjmf/kvm-serial/main/assets/icon.png"',
+        'src="kvm_serial/assets/icon.png"',
+        'src="https://raw.githubusercontent.com/sjmf/kvm-serial/main/kvm_serial/assets/icon.png"',
     )
 
     DOCS_INDEX.write_text(content, encoding="utf-8")

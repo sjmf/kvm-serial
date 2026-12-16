@@ -48,6 +48,11 @@ Issues = "https://github.com/sjmf/kvm-serial/issues"
 where = ["."]
 include = ["kvm_serial*"]
 
+# The window icon, loaded at runtime (kvm.py main()); other icon formats in assets/ are
+# build-only and not shipped in the package
+[tool.setuptools.package-data]
+kvm_serial = ["assets/icon.png"]
+
 [tool.black]
 line-length = 100
 target-version = ['py310']

@@ -7,6 +7,8 @@ import math
 from typing import TYPE_CHECKING, cast, Optional
 
 if TYPE_CHECKING:
+    import threading
+
     from kvm_serial.backend.manager import DataCommManager
 
 # Allow running as a script directly (python kvm_serial/kvm.py) by ensuring
@@ -17,7 +19,7 @@ if __name__ == "__main__" and (__package__ is None or __package__ == ""):
         sys.path.insert(0, project_root)
 
 from serial import Serial, SerialException
-from PyQt5.QtCore import Qt, QTimer, QSizeF, QRectF, QEvent, QLocale, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, QSizeF, QRectF, QEvent, QLocale, QObject, pyqtSignal
 from PyQt5.QtGui import (
     QIcon,
     QMouseEvent,
@@ -48,9 +50,28 @@ from PyQt5.QtWidgets import (
 import kvm_serial.utils.settings as settings_util
 from kvm_serial.utils.communication import list_serial_ports
 from kvm_serial.utils import scancode_to_ascii, string_to_scancodes
+from kvm_serial.utils.version import get_version
+from kvm_serial.utils.updates import (
+    UpdateInfo,
+    check_in_background,
+    find_update,
+    no_update_message,
+    notice_html,
+)
 from kvm_serial.backend.video import CameraProperties, enumerate_cameras, wait_for_loaded
 from kvm_serial.backend.implementations.qtop import QtOp
 from kvm_serial.backend.implementations.mouseop import MouseOp, MouseButton
+
+
+class UpdateCheckSignals(QObject):
+    """
+    Carries an update check's result from its background thread to the GUI thread.
+
+    The receiving slots belong to the main window, so Qt queues these signals across threads.
+    """
+
+    finished = pyqtSignal(object, bool)  # Decoded release JSON, whether checked manually
+    failed = pyqtSignal(str, bool)  # Error message, whether checked manually
 
 
 # Subclass QGraphicsView so clicks inside the view can receive focus and
@@ -132,6 +153,9 @@ class KVMQtGui(QMainWindow):
     settings management for the SerialKVM tool.
     """
 
+    # Path of the settings INI file. _resolve_config_file() (deferred from __init_devices)
+    # overrides this with settings_util.config_file_path(); this relative default is only
+    # used if that lookup fails.
     CONFIG_FILE: str = ".kvm_settings.ini"
 
     baud_rates: list[int] = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200]
@@ -162,6 +186,10 @@ class KVMQtGui(QMainWindow):
     status_var: str
     verbose_var: bool = False
     hide_mouse_var: bool = False
+    # Check for a newer release at startup. Kept in its own settings section and saved
+    # as soon as it changes, unlike [KVM], which is saved from the File menu.
+    check_updates_var: bool = False
+    UPDATES_SECTION: str = "Updates"
 
     _quitting: bool = False
 
@@ -211,6 +239,15 @@ class KVMQtGui(QMainWindow):
 
         # Initialise state variables
         self.baud_rate_var = self.baud_rates[3]  # Default to 9600
+
+        # Update check: results arrive from a background thread through these signals
+        self._update_thread: "Optional[threading.Thread]" = None
+        # A manual check asked for while another check was running: report its result as manual
+        self._update_manual_pending = False
+        self._update_notice: Optional[QMessageBox] = None
+        self._update_signals = UpdateCheckSignals()
+        self._update_signals.finished.connect(self._on_update_fetched)
+        self._update_signals.failed.connect(self._on_update_failed)
 
         # Perform initialisation
         self.__init_window()
@@ -268,6 +305,11 @@ class KVMQtGui(QMainWindow):
         about_action.triggered.connect(self._show_about)
         file_menu.addAction(about_action)
 
+        # Check for updates now (the startup check is under Options)
+        check_updates_now_action = QAction("Check for Updates...", self)
+        check_updates_now_action.triggered.connect(lambda: self._check_for_updates(manual=True))
+        file_menu.addAction(check_updates_now_action)
+
         # Quit
         quit_action = QAction("Quit", self)
         quit_action.triggered.connect(self._on_quit)
@@ -310,6 +352,13 @@ class KVMQtGui(QMainWindow):
         self.verbose_action.setChecked(self.verbose_var)
         self.verbose_action.triggered.connect(self._toggle_verbose)
         options_menu.addAction(self.verbose_action)
+
+        # Check for updates at startup; set from the first-launch prompt and saved immediately
+        self.check_updates_action = QAction("Check for Updates on Startup", self)
+        self.check_updates_action.setCheckable(True)
+        self.check_updates_action.setChecked(self.check_updates_var)
+        self.check_updates_action.triggered.connect(self._toggle_check_updates)
+        options_menu.addAction(self.check_updates_action)
 
         # View menu
         view_menu = menubar.addMenu("View")
@@ -480,7 +529,31 @@ class KVMQtGui(QMainWindow):
         self._populate_video_devices()
         self._populate_keyboard_layouts()
         self._populate_protocol_menu()
+        # Resolve the settings path before scheduling the load: the lambda reads
+        # self.CONFIG_FILE when it fires, so it must already hold the resolved path.
+        self._resolve_config_file()
         QTimer.singleShot(10, lambda: self._load_settings(self.CONFIG_FILE))
+
+    def _resolve_config_file(self):
+        """
+        Set CONFIG_FILE to the per-user settings path. Runs deferred from __init_devices,
+        not __init__, so a failure can't stop the window opening and the warning dialog
+        has a visible parent.
+        """
+        try:
+            self.CONFIG_FILE = settings_util.config_file_path()
+        except OSError as e:
+            # Settings are not essential to start, so fall back to the class default.
+            # That may be unwritable too (e.g. "/" when launched from Finder), so the
+            # warning doesn't promise that saving will work.
+            logging.warning(f"Could not create settings directory ({e}); using {self.CONFIG_FILE}")
+            QMessageBox.warning(
+                self,
+                "Settings",
+                f"Could not create the settings directory:\n{e}\n\n"
+                f"Settings will be read from {os.path.abspath(self.CONFIG_FILE)} "
+                "and may not be saved.",
+            )
 
     def _update_status_bar(self):
         """
@@ -653,6 +726,10 @@ class KVMQtGui(QMainWindow):
 
         logging.info("Settings loaded from configuration file.")
 
+        # After the devices and settings are up, so a first-launch prompt doesn't appear
+        # while the camera is still being probed
+        QTimer.singleShot(0, self._startup_update_check)
+
     def _take_screenshot(self):
         """
         Capture the current video frame and save to clipboard/file.
@@ -726,7 +803,13 @@ class KVMQtGui(QMainWindow):
             "protocol": self.protocol_var,
             "ch9350_state": str(self.ch9350_state_var),
         }
-        settings_util.save_settings(self.CONFIG_FILE, "KVM", settings_dict)
+        try:
+            settings_util.save_settings(self.CONFIG_FILE, "KVM", settings_dict)
+        except OSError as e:
+            # An exception escaping a Qt slot aborts the app (PyQt >= 5.5), so report it instead.
+            logging.error(f"Could not save settings to {self.CONFIG_FILE}: {e}")
+            QMessageBox.warning(self, "Save", f"Could not save configuration:\n{e}")
+            return
         logging.info("Settings saved to INI file.")
         QMessageBox.information(self, "Save", "Configuration saved.")
 
@@ -1788,22 +1871,121 @@ class KVMQtGui(QMainWindow):
 
         super().keyReleaseEvent(event)
 
-    def _get_version(self):
-        import toml
-
-        try:
-            pyproject_path = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "pyproject.toml"
+    def _startup_update_check(self):
+        """
+        Check for updates once at startup if enabled. On first launch (no saved choice), ask
+        first and save the answer.
+        """
+        saved = settings_util.load_settings(self.CONFIG_FILE, self.UPDATES_SECTION)
+        choice = saved.get("check_on_startup")
+        if choice is None:
+            answer = QMessageBox.question(
+                self,
+                "Check for Updates",
+                "Check for a new version of KVM Serial each time it starts?\n\n"
+                "KVM Serial will check for new releases at startup. You can change "
+                "this later under Options, or check at any time from the File menu.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.Yes,
             )
-            with open(pyproject_path, "r") as f:
-                data = toml.load(f)
-            return data["project"]["version"]
-        except (FileNotFoundError, KeyError, AttributeError, ValueError) as e:
-            logging.warning(f"Could not read version from pyproject.toml: {e}")
-            return "?"
+            # Closing the dialog or pressing Escape returns No, and that's saved as No: nothing
+            # is sent unless the user agreed. Options turns the check on later.
+            self._set_check_updates(answer == QMessageBox.Yes)
+        else:
+            self.check_updates_var = choice == "True"
+            self.check_updates_action.setChecked(self.check_updates_var)
+
+        if self.check_updates_var:
+            self._check_for_updates(manual=False)
+
+    def _toggle_check_updates(self):
+        """Toggle the startup update check from the Options menu."""
+        self._set_check_updates(not self.check_updates_var)
+
+    def _set_check_updates(self, enabled: bool):
+        """Set the startup update check and save it straight away to [Updates]."""
+        self.check_updates_var = enabled
+        self.check_updates_action.setChecked(enabled)
+        try:
+            settings_util.save_settings(
+                self.CONFIG_FILE, self.UPDATES_SECTION, {"check_on_startup": str(enabled)}
+            )
+        except OSError as e:
+            # The startup path warning (_resolve_config_file) already covers an unwritable
+            # settings location; this only means the choice is asked again next launch
+            logging.warning(f"Could not save update check setting to {self.CONFIG_FILE}: {e}")
+
+    def _check_for_updates(self, manual: bool):
+        """
+        Fetch the latest release in a background thread. The result arrives through
+        _update_signals. manual is True when asked for from the menu, which reports every
+        outcome; the startup check only reports a newer version.
+        """
+        if self._update_thread is not None and self._update_thread.is_alive():
+            # A check is already running (e.g. the startup check): report its result instead
+            self._update_manual_pending = self._update_manual_pending or manual
+            return
+        # The callbacks run in the check's thread; emitting hands the result to the GUI thread
+        self._update_thread = check_in_background(
+            get_version(),
+            on_result=lambda data: self._update_signals.finished.emit(data, manual),
+            on_error=lambda message: self._update_signals.failed.emit(message, manual),
+        )
+
+    def _take_manual(self, manual: bool) -> bool:
+        """Whether to report a result as manual, counting a menu request made while it ran."""
+        manual = manual or self._update_manual_pending
+        self._update_manual_pending = False
+        return manual
+
+    def _on_update_failed(self, message: str, manual: bool):
+        manual = self._take_manual(manual)
+        logging.warning(f"Update check failed: {message}")
+        if manual:
+            QMessageBox.warning(
+                self, "Check for Updates", f"Couldn't check for updates:\n{message}"
+            )
+
+    def _on_update_fetched(self, data, manual: bool):
+        manual = self._take_manual(manual)
+        current = get_version()
+        update = find_update(data, current)
+        if update is not None:
+            logging.info(f"Update available: {update.latest_version} (running {current})")
+            self._show_update_notice(update, current)
+            return
+
+        logging.info(f"No update available (running {current})")
+        if manual:
+            message, is_problem = no_update_message(data, current)
+            show = QMessageBox.warning if is_problem else QMessageBox.information
+            show(self, "Check for Updates", message)
+
+    def _show_update_notice(self, update: UpdateInfo, current: str):
+        """
+        Show a non-modal notice of a newer release, with links. One window is reused, so a
+        later check updates it and brings it to the front rather than stacking duplicates.
+        Closing it only hides it, so _update_notice never refers to a deleted window.
+        """
+        if self._update_notice is None:
+            notice = QMessageBox(self)
+            notice.setWindowTitle("Update Available")
+            notice.setIcon(QMessageBox.Information)
+            notice.setTextFormat(Qt.TextFormat.RichText)
+            notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+            notice.setStandardButtons(QMessageBox.Ok)
+            # Non-modal, so it doesn't block using the KVM
+            notice.setWindowModality(Qt.WindowModality.NonModal)
+            self._update_notice = notice
+        self._update_notice.setText(notice_html(update, current))
+        self._update_notice.show()
+        self._update_notice.raise_()
+        self._update_notice.activateWindow()
 
     def _show_about(self):
-        version = self._get_version()
+        # Read from package metadata: pyproject.toml isn't shipped in pip or PyInstaller
+        # installs, which is why this used to show "?".
+        version = get_version()
         QMessageBox.about(
             self,
             "About Serial KVM",
@@ -1934,8 +2116,14 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     app = QApplication(sys.argv)
 
+    # Wayland compositors ignore setWindowIcon() and take the icon from the .desktop file
+    # matching the window's app ID. Qt uses desktopFileName() for that, falling back to the
+    # executable name (kvm-gui), which doesn't match the kvm-serial.desktop installed by the
+    # .deb, .rpm and AppImage.
+    app.setDesktopFileName("kvm-serial")
+
     # Set application icon (used for title bar and taskbar)
-    icon_path = _resource_path(os.path.join("assets", "icon.png"))
+    icon_path = _resource_path(os.path.join("kvm_serial", "assets", "icon.png"))
     if os.path.exists(icon_path):
         app.setWindowIcon(QIcon(icon_path))
 

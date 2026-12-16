@@ -15,11 +15,12 @@
 	<key>com.apple.security.cs.allow-unsigned-executable-memory</key>
 	<true/>
 
-	<!-- Allow loading bundled third-party libraries (OpenCV, PyQt5, etc.) -->
+	<!-- Allow loading bundled third-party libraries (PyQt5 and others) -->
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
 
-	<!-- Allow JIT compilation (for NumPy and other numeric libraries) -->
+	<!-- Allow JIT compilation. Added for NumPy, which is no longer a dependency; kept until a
+	     signed build is tested without it. -->
 	<key>com.apple.security.cs.allow-jit</key>
 	<true/>
 </dict>

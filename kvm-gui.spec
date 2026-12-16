@@ -14,6 +14,7 @@ Platforms:
 
 import sys
 import toml
+from PyInstaller.utils.hooks import copy_metadata
 
 # Read version from pyproject.toml so it stays in sync
 with open('pyproject.toml', 'r') as f:
@@ -44,6 +45,7 @@ hiddenimports = [
     # Other dependencies
     'screeninfo',
     'toml',
+    'truststore',  # Update check: HTTPS against the OS certificate store
 
     # KVM serial modules
     'kvm_serial',
@@ -58,13 +60,20 @@ hiddenimports = [
     'kvm_serial.utils',
     'kvm_serial.utils.settings',
     'kvm_serial.utils.communication',
+    'kvm_serial.utils.version',
+    'kvm_serial.utils.updates',
 ]
 
 # Collect any data files from kvm_serial package
 datas = [
     ('assets/icon.ico', 'assets'),
-    ('assets/icon.png', 'assets'),
+    # The window icon, at the same package-relative path as from source or pip
+    ('kvm_serial/assets/icon.png', 'kvm_serial/assets'),
 ]
+# Bundle the kvm-serial dist-info so importlib.metadata.version() works in the frozen
+# app (kvm_serial/utils/version.py); pyproject.toml isn't shipped. Needs kvm-serial
+# installed in the build environment, as CI does with `pip install -e ".[dev]"`.
+datas += copy_metadata('kvm-serial')
 
 a = Analysis(
     ['kvm_serial/kvm.py'],
@@ -81,8 +90,6 @@ a = Analysis(
         'matplotlib',
         'scipy',
         'pandas',
-        'cv2',
-        'numpy',
         'PIL.ImageQt',
     ],
     win_no_prefer_redirects=False,

@@ -184,6 +184,23 @@ class TestKVMSettingsPersistence(
             mock_save.assert_called_once_with(app.CONFIG_FILE, "KVM", expected_settings)
             mock_info.assert_called_once()
 
+    def test_save_settings_write_error_warns(self):
+        """A failed write shows a warning instead of raising out of the Qt slot."""
+        app = self.create_kvm_app()
+
+        with (
+            patch(
+                "kvm_serial.kvm.settings_util.save_settings",
+                side_effect=PermissionError("read-only"),
+            ),
+            patch("kvm_serial.kvm.QMessageBox.information") as mock_info,
+            patch("kvm_serial.kvm.QMessageBox.warning") as mock_warning,
+        ):
+            app._save_settings()
+
+            mock_warning.assert_called_once()
+            mock_info.assert_not_called()
+
     def test_boolean_settings_conversion(self):
         """Test proper conversion of boolean settings to/from strings."""
         app = self.create_kvm_app()
@@ -422,6 +439,17 @@ class TestKVMSettingsPersistence(
             mock_set_camera.assert_called_with(cameras[0])
 
     # Helper method to set up mock menus
+    def test_load_settings_schedules_startup_update_check(self):
+        """The startup update check runs after settings and devices are loaded (#55)."""
+        app = self.create_kvm_app()
+        self._setup_mock_menus(app)
+        with (
+            patch("kvm_serial.kvm.settings_util.load_settings", return_value={}),
+            patch.object(app, "_KVMQtGui__init_serial"),
+        ):
+            app._load_settings("test_config.ini")
+        self.kvm_module.QTimer.singleShot.assert_any_call(0, app._startup_update_check)
+
     def _setup_mock_menus(self, app):
         """Set up mock menu objects for testing."""
         app.serial_port_menu = MagicMock()

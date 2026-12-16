@@ -16,6 +16,10 @@ BIN=${1:?usage: build-deb.sh <kvm-gui binary> <output.deb> [version]}
 OUT=${2:?usage: build-deb.sh <kvm-gui binary> <output.deb> [version]}
 VERSION=${3:-$(python3 -c "import toml; print(toml.load('pyproject.toml')['project']['version'])")}
 VERSION=${VERSION#v}  # accept tag names such as v1.5.7
+# PEP 440 pre-releases (1.6.0rc1, 1.6.0b2) sort after the final release in dpkg and rpm,
+# so apt/dnf wouldn't upgrade an rc to its final. Both sort "~" before everything, so use
+# 1.6.0~rc1, which sorts before 1.6.0.
+VERSION=$(printf '%s' "$VERSION" | sed -E 's/^([0-9][0-9.]*[0-9])\.?(a|b|rc)([0-9]+)$/\1~\2\3/')
 
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT
@@ -24,8 +28,13 @@ chmod 755 "$ROOT"  # mktemp creates 0700; the package root must be 0755
 install -Dm755 "$BIN" "$ROOT/usr/bin/kvm-gui"
 # The icon is 1024x1024, larger than the hicolor theme's sized directories,
 # so install it to the pixmaps fallback location that desktops always search.
-install -Dm644 assets/icon.png "$ROOT/usr/share/pixmaps/kvm-serial.png"
+install -Dm644 kvm_serial/assets/icon.png "$ROOT/usr/share/pixmaps/kvm-serial.png"
 install -Dm644 LICENSE.md "$ROOT/usr/share/doc/kvm-serial/copyright"
+# Marks this copy as installed from the .deb, so the in-app update checker offers the
+# .deb rather than another Linux package (PACKAGE_MARKER in kvm_serial/utils/updates.py).
+install -d "$ROOT/usr/share/kvm-serial"
+printf 'deb\n' > "$ROOT/usr/share/kvm-serial/package"
+chmod 644 "$ROOT/usr/share/kvm-serial/package"
 
 install -d "$ROOT/usr/share/applications"
 cat > "$ROOT/usr/share/applications/kvm-serial.desktop" << 'EOF'

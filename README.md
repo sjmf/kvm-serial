@@ -21,7 +21,7 @@ movements and scan codes to the remote computer.
 
 The `kvm_serial` package provides options for running the GUI, or as a script providing flexible options.
 
-<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="assets/icon.png" alt="App icon" height="100" /></a>
+<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="kvm_serial/assets/icon.png" alt="App icon" height="100" /></a>
 
 <hr />
 
@@ -42,6 +42,17 @@ or locally from a cloned git repo (`pip install -e .`).
 The GUI app will do a lot of the work for you: it will enumerate video devices and serial ports,
 and give you a window to interact with the guest in. Application settings can be changed from the
 menus (File, Options, View), for example if the app doesn't select the correct devices by default.
+
+### Checking for updates
+
+On first launch, the GUI asks whether to check for a new version each time it starts. If you
+agree, it sends one request at startup to GitHub's API (`api.github.com`) for the latest release.
+The request includes the app's version in its `User-Agent` header, and nothing else is sent. If a
+newer version is available, a notice links to the download for your platform, or for a pip install,
+suggests upgrading the package.
+
+Turn this on or off under **Options → Check for Updates on Startup**, or check at any time with
+**File → Check for Updates...**. The headless `kvm-control` script never checks for updates.
 
 kvm-serial supports both CH9329 and CH9350L bridge hardware. See the user guides for hardware-specific setup:
 - [CH9329 User Guide](docs/CH9329_GUIDE.md) — cables, wiring, and usage for CH9329 modules
