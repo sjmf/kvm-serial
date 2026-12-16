@@ -79,14 +79,14 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 ### GUI application (`kvm_serial/kvm.py`)
 
 `KVMQtGui(QMainWindow)` orchestrates everything:
-- `VideoCaptureWorker(QThread)` — on-demand frame capture, communicates via Qt signals
-- `CameraEnumerationThread(QThread)` — async camera discovery (avoids macOS permission hang)
 - `VideoGraphicsView(QGraphicsView)` — subclassed to handle focus, keyboard, and mouse events
+- Video: a `QCamera` (opened in `_set_camera()`) streams into a `QGraphicsVideoItem` via `setViewfinder()`. QtMultimedia owns the frame pipeline; there is no per-frame Python code. The camera's native size arrives asynchronously through `nativeSizeChanged`. See [docs/VIDEO.md](docs/VIDEO.md).
+- Camera enumeration (`_populate_video_devices()`) runs synchronously on the main thread: `QCamera` objects need the main thread's event loop
 - Settings persisted to `kvm_settings.ini` in the per-user config dir (`settings.config_file_path()`, overridable with `$KVM_SERIAL_CONFIG`) via `kvm_serial/utils/settings.py`
-- `__init_devices()` is deferred via `QTimer.singleShot(0, ...)` to not block the event loop
+- `__init_devices()` is deferred via `QTimer.singleShot(0, ...)` to not block the event loop. It enumerates devices, resolves the settings path, then schedules `_load_settings()`
 - Update check (#55): `kvm_serial/utils/updates.py` holds everything that doesn't need Qt (fetching the latest GitHub release with `urllib` + `truststore` in a daemon thread, choosing the download for this install, and the notice text). `kvm.py` only relays results through `UpdateCheckSignals` and owns the first-launch prompt, the menu items and the notice. The choice is saved to `[Updates] check_on_startup`. Keep new update logic in `updates.py`, not `kvm.py`.
 
-Video path: QTimer fires → `_request_video_frame()` → worker emits `frame_ready` → `_on_frame_ready()` converts BGR→RGB and renders to `QGraphicsScene`.
+Video path: `_set_camera()` → `QCamera.load()` and `wait_for_loaded()` → viewfinder settings for the chosen resolution → `start()`; frames then render straight into `video_item` in the `QGraphicsScene`.
 
 Mouse coordinates are in scene space (native camera resolution), not window pixels. `_on_mouse_move()` guards against out-of-bounds before calling `MouseOp.on_move()`.
 
