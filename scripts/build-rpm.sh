@@ -18,6 +18,9 @@ OUT=${2:?usage: build-rpm.sh <kvm-gui binary> <output.rpm> [version]}
 VERSION=${3:-$(python3 -c "import toml; print(toml.load('pyproject.toml')['project']['version'])")}
 VERSION=${VERSION#v}  # accept tag names such as v1.5.7
 ARCH=$(uname -m)
+# Date for the %changelog entry. Fedora's rpmbuild derives SOURCE_DATE_EPOCH from the
+# latest entry and warns if %changelog is empty. Honour SOURCE_DATE_EPOCH if a build sets it.
+CHANGELOG_DATE=$(LC_ALL=C date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}" '+%a %b %d %Y')
 
 TOPDIR=$(mktemp -d)
 trap 'rm -rf "$TOPDIR"' EXIT
@@ -103,6 +106,10 @@ cp -a "${STAGE}/." %{buildroot}/
 %dir /usr/share/kvm-serial
 /usr/share/kvm-serial/package
 %license /usr/share/licenses/kvm-serial/LICENSE.md
+
+%changelog
+* ${CHANGELOG_DATE} Samantha Finnigan <1038320+sjmf@users.noreply.github.com> - ${VERSION}-1
+- Release ${VERSION}; see https://github.com/sjmf/kvm-serial/releases
 EOF
 
 rpmbuild --quiet -bb \
