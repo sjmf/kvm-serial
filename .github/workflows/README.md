@@ -33,28 +33,23 @@ This directory contains CI/CD workflows for the KVM Serial project.
 **Purpose:** Build platform-specific executables and attach to release
 
 **Jobs:**
-1. **build-macos** - Build macOS application
-   - Runs on: `macos-latest`
-   - Output: `KVM Serial.app` (onedir .app bundle)
-   - Ad-hoc code signing with entitlements (camera access, PyInstaller compatibility)
-   - Creates: ZIP and DMG for distribution
-   - Size: ~331 MB
+1. **build** - One build matrix job per platform, run in parallel (`fail-fast: false`, so one
+   failure doesn't cancel the others). Each entry sets `platform` and `arch`, which name every
+   file it produces: `KVM-Serial-{version}-{platform}-{arch}.{ext}`.
 
-2. **build-windows** - Build Windows executable
-   - Runs on: `windows-latest`
-   - Output: `kvm-gui.exe` (onefile executable)
-   - Creates: ZIP for distribution
-   - Size: ~150-200 MB (estimated)
+   | Runner | Platform | Arch | Output |
+   |--------|----------|------|--------|
+   | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
+   | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
+   | `windows-latest` | Windows | x86_64 | `.exe` (onefile) |
+   | `ubuntu-latest` | Linux | x86_64 | `.AppImage` and `.deb` |
 
-3. **build-linux** - Build Linux AppImage
-   - Runs on: `ubuntu-latest`
-   - Output: `KVM-Serial-{version}-Linux-x86_64.AppImage` (portable executable) and `KVM-Serial-{version}-Linux-x86_64.deb`
-   - Creates: Standalone AppImage for distribution
-   - Installs PyQt5 system dependencies
-   - Size: ~200-250 MB (estimated)
+   Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
+   Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`
+   and `scripts/build-deb.sh`.
 
-4. **upload-release-assets** - Upload binaries to release
-   - Waits for all three builds to complete
+2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
+   - Waits for every build to succeed
    - Downloads all build artifacts
    - Generates `SHA256SUMS` over them
    - Uploads to the GitHub release created by `release.yml`
@@ -72,10 +67,8 @@ Tag pushed: v1.5.2
 │  └─ 4. Create GitHub Release
 │
 └─ build-binaries.yml
-   ├─ 1. Build macOS app (parallel)
-   ├─ 2. Build Windows exe (parallel)
-   ├─ 3. Build Linux binaries (parallel)
-   └─ 4. Generate SHA256SUMS and upload binaries to release
+   ├─ 1. Build matrix: macOS x86_64, macOS arm64, Windows x86_64, Linux x86_64 (parallel)
+   └─ 2. Generate SHA256SUMS and upload binaries to release
 ```
 
 **Result:** GitHub release with:

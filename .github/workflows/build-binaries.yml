@@ -18,189 +18,47 @@ env:
   VERSION: ${{ inputs.tag || github.sha }}
 
 jobs:
-  build-macos-intel:
-    runs-on: macos-15-intel  # Intel x86_64 runner
+  build:
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # Keep building the other platforms when one fails, as separate jobs did
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel  # Intel x86_64 runner
+            platform: macOS
+            arch: x86_64
+          - runner: macos-latest  # Apple Silicon arm64 runner (macOS 14+)
+            platform: macOS
+            arch: arm64
+          - runner: windows-latest
+            platform: Windows
+            arch: x86_64
+          - runner: ubuntu-latest
+            platform: Linux
+            arch: x86_64
 
     steps:
     - uses: actions/checkout@v4
       with:
         ref: ${{ env.VERSION }}
+
+    # The one place the asset naming format is applied: every file this job produces is
+    # dist/${ASSET_STEM}.<ext>
+    - name: Set asset name
+      shell: bash
+      run: |
+        echo "ASSET_STEM=KVM-Serial-${VERSION}-${{ matrix.platform }}-${{ matrix.arch }}" >> "$GITHUB_ENV"
 
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.10'
         cache: 'pip'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-
-    - name: Build macOS application
-      run: |
-        pyinstaller kvm-gui.spec
-
-    - name: Sign macOS app with ad-hoc signature
-      run: |
-        codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
-        codesign --verify --verbose "dist/KVM Serial.app"
-
-    - name: Cache Homebrew packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/Library/Caches/Homebrew
-          /usr/local/Cellar/create-dmg
-        key: ${{ runner.os }}-brew-create-dmg-${{ hashFiles('**/build-binaries.yml') }}
-        restore-keys: |
-          ${{ runner.os }}-brew-create-dmg-
-
-    - name: Verify build
-      run: |
-        ls -lh dist/
-        ls -lh "dist/KVM Serial.app/Contents/"
-        file "dist/KVM Serial.app/Contents/MacOS/kvm-gui"
-
-    - name: Create DMG
-      run: |
-        # Create a simple DMG for distribution
-        brew install create-dmg
-        create-dmg \
-          --volname "KVM Serial" \
-          --window-pos 200 120 \
-          --window-size 800 400 \
-          --icon-size 100 \
-          --app-drop-link 600 185 \
-          "dist/KVM-Serial-${{ env.VERSION }}-macOS-x86_64.dmg" \
-          "dist/KVM Serial.app"
-
-    - name: Upload macOS Intel artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: kvm-serial-macos-intel
-        path: |
-          dist/KVM-Serial-${{ env.VERSION }}-macOS-x86_64.dmg
-        if-no-files-found: ignore
-
-  build-macos-arm:
-    runs-on: macos-latest  # Apple Silicon arm64 runner (macOS 14+)
-
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ env.VERSION }}
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.10'
-        cache: 'pip'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-
-    - name: Build macOS application
-      run: |
-        pyinstaller kvm-gui.spec
-
-    - name: Sign macOS app with ad-hoc signature
-      run: |
-        codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
-        codesign --verify --verbose "dist/KVM Serial.app"
-
-    - name: Cache Homebrew packages
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/Library/Caches/Homebrew
-          /usr/local/Cellar/create-dmg
-        key: ${{ runner.os }}-brew-create-dmg-${{ hashFiles('**/build-binaries.yml') }}
-        restore-keys: |
-          ${{ runner.os }}-brew-create-dmg-
-
-    - name: Verify build
-      run: |
-        ls -lh dist/
-        ls -lh "dist/KVM Serial.app/Contents/"
-        file "dist/KVM Serial.app/Contents/MacOS/kvm-gui"
-
-    - name: Create DMG
-      run: |
-        # Create a simple DMG for distribution
-        brew install create-dmg
-        create-dmg \
-          --volname "KVM Serial" \
-          --window-pos 200 120 \
-          --window-size 800 400 \
-          --icon-size 100 \
-          --app-drop-link 600 185 \
-          "dist/KVM-Serial-${{ env.VERSION }}-macOS-arm64.dmg" \
-          "dist/KVM Serial.app"
-
-    - name: Upload macOS Apple Silicon artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: kvm-serial-macos-arm
-        path: |
-          dist/KVM-Serial-${{ env.VERSION }}-macOS-arm64.dmg
-        if-no-files-found: ignore
-
-  build-windows:
-    runs-on: windows-latest
-
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ env.VERSION }}
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.10'
-        cache: 'pip'
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e ".[dev]"
-
-    - name: Build Windows executable
-      run: |
-        pyinstaller kvm-gui.spec
-
-    - name: Verify build
-      run: |
-        dir dist
-        dir dist\kvm-gui.exe
-
-    - name: Rename Windows distributable
-      shell: pwsh
-      run: |
-        Copy-Item -Path 'dist\\kvm-gui.exe' -Destination "dist\\KVM-Serial-${{ env.VERSION }}-Windows-x86_64.exe"
-
-    - name: Upload Windows artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: kvm-serial-windows
-        path: dist/KVM-Serial-${{ env.VERSION }}-Windows-x86_64.exe
-
-  build-linux:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: ${{ env.VERSION }}
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.10'
 
     - name: Install system dependencies
+      if: runner.os == 'Linux'
       run: |
         sudo apt-get update
         sudo apt-get install -y libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xfixes0 libxkbcommon-x11-0 libgl1 libegl1 libxcb-cursor0
@@ -210,11 +68,69 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev]"
 
-    - name: Build Linux executable
+    - name: Build with PyInstaller
       run: |
         pyinstaller kvm-gui.spec
 
+    # macOS: sign the .app and package it as a DMG
+
+    - name: Sign macOS app with ad-hoc signature
+      if: runner.os == 'macOS'
+      run: |
+        codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
+        codesign --verify --verbose "dist/KVM Serial.app"
+
+    - name: Cache Homebrew packages
+      if: runner.os == 'macOS'
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/Library/Caches/Homebrew
+          /usr/local/Cellar/create-dmg
+        # Intel and Apple Silicon runners keep Homebrew in different places, so key by arch
+        key: ${{ runner.os }}-${{ runner.arch }}-brew-create-dmg-${{ hashFiles('**/build-binaries.yml') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-brew-create-dmg-
+
+    - name: Verify macOS build
+      if: runner.os == 'macOS'
+      run: |
+        ls -lh dist/
+        ls -lh "dist/KVM Serial.app/Contents/"
+        file "dist/KVM Serial.app/Contents/MacOS/kvm-gui"
+
+    - name: Create DMG
+      if: runner.os == 'macOS'
+      run: |
+        # Create a simple DMG for distribution
+        brew install create-dmg
+        create-dmg \
+          --volname "KVM Serial" \
+          --window-pos 200 120 \
+          --window-size 800 400 \
+          --icon-size 100 \
+          --app-drop-link 600 185 \
+          "dist/${ASSET_STEM}.dmg" \
+          "dist/KVM Serial.app"
+
+    # Windows: rename the onefile executable
+
+    - name: Verify Windows build
+      if: runner.os == 'Windows'
+      run: |
+        dir dist
+        dir dist\kvm-gui.exe
+
+    - name: Rename Windows distributable
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        Copy-Item -Path 'dist\\kvm-gui.exe' -Destination "dist\\$env:ASSET_STEM.exe"
+
+    # Linux: package the onefile executable as an AppImage and a .deb
+
     - name: Cache AppImage tools
+      if: runner.os == 'Linux'
       uses: actions/cache@v4
       with:
         path: appimagetool-x86_64.AppImage
@@ -223,6 +139,7 @@ jobs:
           appimagetool-
 
     - name: Download AppImage tools
+      if: runner.os == 'Linux'
       run: |
         if [ ! -f appimagetool-x86_64.AppImage ]; then
           wget https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
@@ -230,33 +147,34 @@ jobs:
         chmod +x appimagetool-x86_64.AppImage
 
     - name: Build AppImage
+      if: runner.os == 'Linux'
       run: |
         # Assembles the AppDir and runs the appimagetool downloaded above
-        scripts/build-appimage.sh dist/kvm-gui "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage"
+        scripts/build-appimage.sh dist/kvm-gui "dist/${ASSET_STEM}.AppImage"
       env:
         ARCH: x86_64
 
-    - name: Verify build
+    - name: Verify AppImage
+      if: runner.os == 'Linux'
       run: |
-        ls -lh KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage
-        chmod +x "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage"
+        ls -lh "dist/${ASSET_STEM}.AppImage"
 
     - name: Build Debian package
+      if: runner.os == 'Linux'
       run: |
         # Package version comes from pyproject.toml; the filename matches the other assets
-        scripts/build-deb.sh dist/kvm-gui "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb"
-        dpkg-deb --info "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb"
+        scripts/build-deb.sh dist/kvm-gui "dist/${ASSET_STEM}.deb"
+        dpkg-deb --info "dist/${ASSET_STEM}.deb"
 
-    - name: Upload Linux artifacts
+    - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: kvm-serial-linux
-        path: |
-          KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage
-          KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb
+        name: kvm-serial-${{ matrix.platform }}-${{ matrix.arch }}
+        path: dist/${{ env.ASSET_STEM }}.*
+        if-no-files-found: error
 
   upload-release-assets:
-    needs: [build-macos-intel, build-macos-arm, build-windows, build-linux]
+    needs: build
     runs-on: ubuntu-latest
     if: ${{ inputs.tag != '' }}  # Only upload to release if a tag was provided
     permissions:
@@ -285,9 +203,6 @@ jobs:
       with:
         tag_name: ${{ env.VERSION }}
         files: |
-          artifacts/kvm-serial-macos-intel/*
-          artifacts/kvm-serial-macos-arm/*
-          artifacts/kvm-serial-windows/*
-          artifacts/kvm-serial-linux/*
+          artifacts/kvm-serial-*/*
           SHA256SUMS
         fail_on_unmatched_files: false
