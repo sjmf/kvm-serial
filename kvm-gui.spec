@@ -87,8 +87,6 @@ a = Analysis(
         'matplotlib',
         'scipy',
         'pandas',
-        'cv2',
-        'numpy',
         'PIL.ImageQt',
     ],
     win_no_prefer_redirects=False,

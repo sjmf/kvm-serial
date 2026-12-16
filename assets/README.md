@@ -33,8 +33,9 @@ macOS entitlements file used during code signing. Required for:
 1. **Camera access** - Allows the app to capture video from the remote machine
 2. **PyInstaller compatibility** - Allows the bundled Python runtime to work properly:
    - Unsigned executable memory (bootloader requirement)
-   - Dynamic library loading (OpenCV, PyQt5, etc.)
-   - JIT compilation (NumPy and other numeric libraries)
+   - Dynamic library loading (PyQt5 and other bundled libraries)
+   - JIT compilation (originally for NumPy, which is no longer a dependency; kept until a
+     signed build is tested without it)
 
 Used during build:
 
