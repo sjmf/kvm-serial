@@ -137,10 +137,18 @@ If the driver isn't loaded, it should automatically load when you connect the de
 
 ### Debian package (Ubuntu/Debian)
 
-Each [release](https://github.com/sjmf/kvm-serial/releases/latest/) includes a `.deb` for amd64. Installing it with `apt` also pulls in the GStreamer and system libraries listed below, so you can skip the next section:
+Each [release](https://github.com/sjmf/kvm-serial/releases/latest/) includes a `.deb` for x86_64 (Debian's amd64). Installing it with `apt` also pulls in the GStreamer and system libraries listed below, so you can skip the next section:
 
 ```bash
-sudo apt install ./KVM-Serial-v*-amd64.deb
+sudo apt install ./KVM-Serial-v*-Linux-x86_64.deb
+```
+
+Releases before v1.6.0 named this file `KVM-Serial-v*-amd64.deb`.
+
+Each release from v1.6.0 also includes a `SHA256SUMS` file. To check a download, put it in the same folder and run:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
 ```
 
 This installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.

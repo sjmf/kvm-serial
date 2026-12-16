@@ -48,7 +48,7 @@ This directory contains CI/CD workflows for the KVM Serial project.
 
 3. **build-linux** - Build Linux AppImage
    - Runs on: `ubuntu-latest`
-   - Output: `KVM-Serial-x86_64.AppImage` (portable executable)
+   - Output: `KVM-Serial-{version}-Linux-x86_64.AppImage` (portable executable) and `KVM-Serial-{version}-Linux-x86_64.deb`
    - Creates: Standalone AppImage for distribution
    - Installs PyQt5 system dependencies
    - Size: ~200-250 MB (estimated)
@@ -56,6 +56,7 @@ This directory contains CI/CD workflows for the KVM Serial project.
 4. **upload-release-assets** - Upload binaries to release
    - Waits for all three builds to complete
    - Downloads all build artifacts
+   - Generates `SHA256SUMS` over them
    - Uploads to the GitHub release created by `release.yml`
 
 ## Release Process
@@ -73,15 +74,19 @@ Tag pushed: v1.5.2
 └─ build-binaries.yml
    ├─ 1. Build macOS app (parallel)
    ├─ 2. Build Windows exe (parallel)
-   ├─ 3. Build Linux AppImage (parallel)
-   └─ 4. Upload binaries to release
+   ├─ 3. Build Linux binaries (parallel)
+   └─ 4. Generate SHA256SUMS and upload binaries to release
 ```
 
 **Result:** GitHub release with:
 - Auto-generated release notes
-- macOS: `KVM-Serial-v1.5.2-macOS.zip` and `.dmg`
-- Windows: `KVM-Serial-v1.5.2-Windows.zip`
-- Linux: `KVM-Serial-v1.5.2-x86_64.AppImage`
+- macOS: `KVM-Serial-v1.6.0-macOS-arm64.dmg` and `KVM-Serial-v1.6.0-macOS-x86_64.dmg`
+- Windows: `KVM-Serial-v1.6.0-Windows-x86_64.exe`
+- Linux: `KVM-Serial-v1.6.0-Linux-x86_64.AppImage` and `KVM-Serial-v1.6.0-Linux-x86_64.deb`
+- `SHA256SUMS`: checksums of the files above
+
+Asset names follow `KVM-Serial-{version}-{platform}-{arch}.{ext}`; see the comment at the top of
+`build-binaries.yml`.
 
 ## Manual Testing
 

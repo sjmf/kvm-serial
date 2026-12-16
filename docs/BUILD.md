@@ -160,10 +160,11 @@ Automated builds are handled by GitHub Actions:
 - Workflow: `.github/workflows/build-binaries.yml`
 - Triggers: On version tags (`v*`) or manual dispatch
 - Platforms: macOS, Windows, and Linux
-- Build artifacts:
-  - macOS: `KVM-Serial-{version}-macOS.zip` and `.dmg` (ad-hoc signed)
-  - Windows: `KVM-Serial-{version}-Windows.zip`
-  - Linux: `KVM-Serial-{version}-x86_64.AppImage`
+- Build artifacts, named `KVM-Serial-{version}-{platform}-{arch}.{ext}`:
+  - macOS: `KVM-Serial-{version}-macOS-arm64.dmg` and `KVM-Serial-{version}-macOS-x86_64.dmg` (ad-hoc signed)
+  - Windows: `KVM-Serial-{version}-Windows-x86_64.exe`
+  - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage` and `KVM-Serial-{version}-Linux-x86_64.deb`
+  - `SHA256SUMS`: checksums of the files above
 - Artifacts: Automatically attached to GitHub releases
 
 ### Code Signing Status

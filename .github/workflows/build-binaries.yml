@@ -9,6 +9,11 @@ on:
         type: string
         default: ''
 
+# Release asset names follow KVM-Serial-${VERSION}-${PLATFORM}-${ARCH}.${EXT}:
+#   PLATFORM: macOS, Windows, Linux
+#   ARCH:     x86_64, arm64 (one spelling per CPU on every platform, so the .deb is
+#             Linux-x86_64 rather than Debian's amd64)
+#   EXT:      dmg, exe, AppImage, deb
 env:
   VERSION: ${{ inputs.tag || github.sha }}
 
@@ -67,7 +72,7 @@ jobs:
           --window-size 800 400 \
           --icon-size 100 \
           --app-drop-link 600 185 \
-          "dist/KVM-Serial-${{ env.VERSION }}-macOS-Intel.dmg" \
+          "dist/KVM-Serial-${{ env.VERSION }}-macOS-x86_64.dmg" \
           "dist/KVM Serial.app"
 
     - name: Upload macOS Intel artifacts
@@ -75,7 +80,7 @@ jobs:
       with:
         name: kvm-serial-macos-intel
         path: |
-          dist/KVM-Serial-${{ env.VERSION }}-macOS-Intel.dmg
+          dist/KVM-Serial-${{ env.VERSION }}-macOS-x86_64.dmg
         if-no-files-found: ignore
 
   build-macos-arm:
@@ -132,7 +137,7 @@ jobs:
           --window-size 800 400 \
           --icon-size 100 \
           --app-drop-link 600 185 \
-          "dist/KVM-Serial-${{ env.VERSION }}-macOS-AppleSilicon.dmg" \
+          "dist/KVM-Serial-${{ env.VERSION }}-macOS-arm64.dmg" \
           "dist/KVM Serial.app"
 
     - name: Upload macOS Apple Silicon artifacts
@@ -140,7 +145,7 @@ jobs:
       with:
         name: kvm-serial-macos-arm
         path: |
-          dist/KVM-Serial-${{ env.VERSION }}-macOS-AppleSilicon.dmg
+          dist/KVM-Serial-${{ env.VERSION }}-macOS-arm64.dmg
         if-no-files-found: ignore
 
   build-windows:
@@ -174,13 +179,13 @@ jobs:
     - name: Rename Windows distributable
       shell: pwsh
       run: |
-        Copy-Item -Path 'dist\\kvm-gui.exe' -Destination "dist\\KVM-Serial-${{ env.VERSION }}-Windows.exe"
+        Copy-Item -Path 'dist\\kvm-gui.exe' -Destination "dist\\KVM-Serial-${{ env.VERSION }}-Windows-x86_64.exe"
 
     - name: Upload Windows artifacts
       uses: actions/upload-artifact@v4
       with:
         name: kvm-serial-windows
-        path: dist/KVM-Serial-${{ env.VERSION }}-Windows.exe
+        path: dist/KVM-Serial-${{ env.VERSION }}-Windows-x86_64.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -273,28 +278,28 @@ jobs:
 
     - name: Build AppImage
       run: |
-        ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir "KVM-Serial-${{ env.VERSION }}-x86_64.AppImage"
+        ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage"
       env:
         ARCH: x86_64
 
     - name: Verify build
       run: |
-        ls -lh KVM-Serial-${{ env.VERSION }}-x86_64.AppImage
-        chmod +x "KVM-Serial-${{ env.VERSION }}-x86_64.AppImage"
+        ls -lh KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage
+        chmod +x "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage"
 
     - name: Build Debian package
       run: |
         # Package version comes from pyproject.toml; the filename matches the other assets
-        scripts/build-deb.sh dist/kvm-gui "KVM-Serial-${{ env.VERSION }}-amd64.deb"
-        dpkg-deb --info "KVM-Serial-${{ env.VERSION }}-amd64.deb"
+        scripts/build-deb.sh dist/kvm-gui "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb"
+        dpkg-deb --info "KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb"
 
     - name: Upload Linux artifacts
       uses: actions/upload-artifact@v4
       with:
         name: kvm-serial-linux
         path: |
-          KVM-Serial-${{ env.VERSION }}-x86_64.AppImage
-          KVM-Serial-${{ env.VERSION }}-amd64.deb
+          KVM-Serial-${{ env.VERSION }}-Linux-x86_64.AppImage
+          KVM-Serial-${{ env.VERSION }}-Linux-x86_64.deb
 
   upload-release-assets:
     needs: [build-macos-intel, build-macos-arm, build-windows, build-linux]
@@ -312,6 +317,15 @@ jobs:
     - name: Display structure of downloaded files
       run: ls -R artifacts
 
+    # Checksums of whichever binaries were built. The sed strips the artifacts/<job>/ prefix
+    # so entries use bare file names, and `sha256sum -c --ignore-missing SHA256SUMS` works in
+    # a folder of downloads. Package manifests (Homebrew, winget, Scoop) can use these too.
+    - name: Generate SHA256SUMS
+      run: |
+        find artifacts -type f -name 'KVM-Serial-*' -exec sha256sum {} + \
+          | sed 's|  .*/|  |' | sort -k2 > SHA256SUMS
+        cat SHA256SUMS
+
     - name: Upload binaries to release
       uses: softprops/action-gh-release@v2
       with:
@@ -321,4 +335,5 @@ jobs:
           artifacts/kvm-serial-macos-arm/*
           artifacts/kvm-serial-windows/*
           artifacts/kvm-serial-linux/*
+          SHA256SUMS
         fail_on_unmatched_files: false
