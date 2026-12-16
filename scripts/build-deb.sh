@@ -24,7 +24,7 @@ chmod 755 "$ROOT"  # mktemp creates 0700; the package root must be 0755
 install -Dm755 "$BIN" "$ROOT/usr/bin/kvm-gui"
 # The icon is 1024x1024, larger than the hicolor theme's sized directories,
 # so install it to the pixmaps fallback location that desktops always search.
-install -Dm644 assets/icon.png "$ROOT/usr/share/pixmaps/kvm-serial.png"
+install -Dm644 kvm_serial/assets/icon.png "$ROOT/usr/share/pixmaps/kvm-serial.png"
 install -Dm644 LICENSE.md "$ROOT/usr/share/doc/kvm-serial/copyright"
 # Marks this copy as installed from the .deb, so the in-app update checker offers the
 # .deb rather than another Linux package (PACKAGE_MARKER in kvm_serial/utils/updates.py).

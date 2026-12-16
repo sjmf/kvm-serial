@@ -33,8 +33,8 @@ cp "$BIN" "$APPDIR/usr/bin/kvm-gui"
 chmod 755 "$APPDIR/usr/bin/kvm-gui"
 
 # Copy icon
-cp assets/icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/kvm-serial.png"
-cp assets/icon.png "$APPDIR/kvm-serial.png"
+cp kvm_serial/assets/icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/kvm-serial.png"
+cp kvm_serial/assets/icon.png "$APPDIR/kvm-serial.png"
 
 # Create .desktop file
 cat > "$APPDIR/kvm-serial.desktop" << 'EOF'

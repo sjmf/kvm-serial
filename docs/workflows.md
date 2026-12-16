@@ -135,7 +135,7 @@ Each platform runner has:
 ### Build fails on Linux
 - Check PyQt5 system dependencies are installed
 - Verify AppImage tools downloaded successfully
-- Ensure `icon.png` exists in `assets/`
+- Ensure `icon.png` exists in `kvm_serial/assets/`
 - Check AppDir structure creation
 
 ### Binaries not attached to release

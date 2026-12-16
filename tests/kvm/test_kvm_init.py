@@ -4,6 +4,7 @@ Test suite for KVM application initialization and configuration.
 Uses KVMTestBase for common mocking infrastructure.
 """
 
+import os
 import unittest
 from unittest.mock import patch, MagicMock
 
@@ -283,13 +284,21 @@ class TestMain(KVMTestBase):
         # QIcon too: loading an image needs a real QApplication, which KVMTestBase mocks
         with (
             patch("kvm_serial.kvm.KVMQtGui") as mock_window,
-            patch("kvm_serial.kvm.QIcon"),
+            patch("kvm_serial.kvm.QIcon") as self.mock_icon,
             patch("kvm_serial.kvm.sys.exit") as mock_exit,
         ):
             self.kvm_module.main()
         mock_window.return_value.show.assert_called_once()
         mock_exit.assert_called_once()
         return self.kvm_module.QApplication.return_value
+
+    def test_window_icon_from_package(self):
+        # The icon ships inside the package, so pip installs have it too
+        app = self._run_main()
+        icon_path = self.mock_icon.call_args.args[0]
+        self.assertTrue(icon_path.endswith(os.path.join("kvm_serial", "assets", "icon.png")))
+        self.assertTrue(os.path.exists(icon_path))
+        app.setWindowIcon.assert_called_once_with(self.mock_icon.return_value)
 
     def test_desktop_file_name_matches_installed_desktop_entry(self):
         # Wayland takes the icon from the .desktop file matching this app ID

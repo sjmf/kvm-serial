@@ -21,7 +21,7 @@ movements and scan codes to the remote computer.
 
 The `kvm_serial` package provides options for running the GUI, or as a script providing flexible options.
 
-<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="assets/icon.png" alt="App icon" height="100" /></a>
+<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="kvm_serial/assets/icon.png" alt="App icon" height="100" /></a>
 
 <hr />
 

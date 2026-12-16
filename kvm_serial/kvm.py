@@ -2123,7 +2123,7 @@ def main():
     app.setDesktopFileName("kvm-serial")
 
     # Set application icon (used for title bar and taskbar)
-    icon_path = _resource_path(os.path.join("assets", "icon.png"))
+    icon_path = _resource_path(os.path.join("kvm_serial", "assets", "icon.png"))
     if os.path.exists(icon_path):
         app.setWindowIcon(QIcon(icon_path))
 

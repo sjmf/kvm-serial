@@ -29,7 +29,7 @@ STAGE="$TOPDIR/stage"
 install -Dm755 "$BIN" "$STAGE/usr/bin/kvm-gui"
 # The icon is 1024x1024, larger than the hicolor theme's sized directories,
 # so install it to the pixmaps fallback location that desktops always search.
-install -Dm644 assets/icon.png "$STAGE/usr/share/pixmaps/kvm-serial.png"
+install -Dm644 kvm_serial/assets/icon.png "$STAGE/usr/share/pixmaps/kvm-serial.png"
 install -Dm644 LICENSE.md "$STAGE/usr/share/licenses/kvm-serial/LICENSE.md"
 # Marks this copy as installed from the .rpm, so the in-app update checker offers the
 # .rpm rather than another Linux package (PACKAGE_MARKER in kvm_serial/utils/updates.py).

@@ -67,7 +67,8 @@ hiddenimports = [
 # Collect any data files from kvm_serial package
 datas = [
     ('assets/icon.ico', 'assets'),
-    ('assets/icon.png', 'assets'),
+    # The window icon, at the same package-relative path as from source or pip
+    ('kvm_serial/assets/icon.png', 'kvm_serial/assets'),
 ]
 # Bundle the kvm-serial dist-info so importlib.metadata.version() works in the frozen
 # app (kvm_serial/utils/version.py); pyproject.toml isn't shipped. Needs kvm-serial
