@@ -48,6 +48,7 @@ from PyQt5.QtWidgets import (
 import kvm_serial.utils.settings as settings_util
 from kvm_serial.utils.communication import list_serial_ports
 from kvm_serial.utils import scancode_to_ascii, string_to_scancodes
+from kvm_serial.utils.version import get_version
 from kvm_serial.backend.video import CameraProperties, enumerate_cameras, wait_for_loaded
 from kvm_serial.backend.implementations.qtop import QtOp
 from kvm_serial.backend.implementations.mouseop import MouseOp, MouseButton
@@ -1821,22 +1822,10 @@ class KVMQtGui(QMainWindow):
 
         super().keyReleaseEvent(event)
 
-    def _get_version(self):
-        import toml
-
-        try:
-            pyproject_path = os.path.join(
-                os.path.dirname(os.path.dirname(__file__)), "pyproject.toml"
-            )
-            with open(pyproject_path, "r") as f:
-                data = toml.load(f)
-            return data["project"]["version"]
-        except (FileNotFoundError, KeyError, AttributeError, ValueError) as e:
-            logging.warning(f"Could not read version from pyproject.toml: {e}")
-            return "?"
-
     def _show_about(self):
-        version = self._get_version()
+        # Read from package metadata: pyproject.toml isn't shipped in pip or PyInstaller
+        # installs, which is why this used to show "?".
+        version = get_version()
         QMessageBox.about(
             self,
             "About Serial KVM",

@@ -264,6 +264,17 @@ class TestKVMInitialization(
         for attr in gui_attributes:
             self.assertTrue(hasattr(app, attr), f"Missing GUI attribute: {attr}")
 
+    def test_about_shows_version(self):
+        """The About dialog shows the version from package metadata (#55)."""
+        app = self.create_kvm_app()
+        with (
+            patch("kvm_serial.kvm.get_version", return_value="0.0.0+test"),
+            patch("kvm_serial.kvm.QMessageBox.about") as mock_about,
+        ):
+            app._show_about()
+        mock_about.assert_called_once()
+        self.assertIn("Version 0.0.0+test", mock_about.call_args.args[2])
+
 
 if __name__ == "__main__":
     # Run tests with verbose output
