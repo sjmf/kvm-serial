@@ -26,6 +26,11 @@ install -Dm755 "$BIN" "$ROOT/usr/bin/kvm-gui"
 # so install it to the pixmaps fallback location that desktops always search.
 install -Dm644 assets/icon.png "$ROOT/usr/share/pixmaps/kvm-serial.png"
 install -Dm644 LICENSE.md "$ROOT/usr/share/doc/kvm-serial/copyright"
+# Marks this copy as installed from the .deb, so the in-app update checker offers the
+# .deb rather than another Linux package (PACKAGE_MARKER in kvm_serial/utils/updates.py).
+install -d "$ROOT/usr/share/kvm-serial"
+printf 'deb\n' > "$ROOT/usr/share/kvm-serial/package"
+chmod 644 "$ROOT/usr/share/kvm-serial/package"
 
 install -d "$ROOT/usr/share/applications"
 cat > "$ROOT/usr/share/applications/kvm-serial.desktop" << 'EOF'
