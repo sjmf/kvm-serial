@@ -14,6 +14,12 @@ on:
 #   ARCH:     x86_64, arm64 (one spelling per CPU on every platform, so the .deb is
 #             Linux-x86_64 rather than Debian's amd64)
 #   EXT:      dmg, exe, AppImage, deb, rpm
+#
+# The in-app update checker builds the name it expects from this format (asset_suffix() in
+# kvm_serial/utils/updates.py), so keep the matrix's platform/arch spellings and the
+# extensions in step with it. Don't change the format: installed copies keep using it, so
+# after a change they can only link to the release page instead of the direct download. New
+# builds that follow it (e.g. Linux-arm64) are found by existing installs with no code change.
 env:
   VERSION: ${{ inputs.tag || github.sha }}
 
