@@ -80,18 +80,6 @@ jobs:
         codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
         codesign --verify --verbose "dist/KVM Serial.app"
 
-    - name: Cache Homebrew packages
-      if: runner.os == 'macOS'
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/Library/Caches/Homebrew
-          /usr/local/Cellar/create-dmg
-        # Intel and Apple Silicon runners keep Homebrew in different places, so key by arch
-        key: ${{ runner.os }}-${{ runner.arch }}-brew-create-dmg-${{ hashFiles('**/build-binaries.yml') }}
-        restore-keys: |
-          ${{ runner.os }}-${{ runner.arch }}-brew-create-dmg-
-
     - name: Verify macOS build
       if: runner.os == 'macOS'
       run: |
@@ -101,10 +89,22 @@ jobs:
 
     - name: Create DMG
       if: runner.os == 'macOS'
+      env:
+        # create-dmg is a shell script, so fetch a pinned release rather than install it with
+        # Homebrew, which no longer supports Intel macOS. Update both together.
+        CREATE_DMG_VERSION: 1.3.0
+        CREATE_DMG_SHA256: c50d2bc97c3d6292642bac55f530d247eaf4bf65ee605f26b4caf339383e381c
       run: |
+        CREATE_DMG_DIR="$RUNNER_TEMP/create-dmg"
+        curl -sSfL -o "$RUNNER_TEMP/create-dmg.tar.gz" \
+          "https://github.com/create-dmg/create-dmg/archive/refs/tags/v${CREATE_DMG_VERSION}.tar.gz"
+        echo "${CREATE_DMG_SHA256}  $RUNNER_TEMP/create-dmg.tar.gz" | shasum -a 256 -c -
+        mkdir -p "$CREATE_DMG_DIR"
+        # Run from the unpacked source tree: the script finds support/ beside itself
+        tar -xzf "$RUNNER_TEMP/create-dmg.tar.gz" -C "$CREATE_DMG_DIR" --strip-components=1
+
         # Create a simple DMG for distribution
-        brew install create-dmg
-        create-dmg \
+        "$CREATE_DMG_DIR/create-dmg" \
           --volname "KVM Serial" \
           --window-pos 200 120 \
           --window-size 800 400 \
