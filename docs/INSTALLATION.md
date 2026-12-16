@@ -145,17 +145,29 @@ sudo apt install ./KVM-Serial-v*-Linux-x86_64.deb
 
 Releases before v1.6.0 named this file `KVM-Serial-v*-amd64.deb`.
 
-Each release from v1.6.0 also includes a `SHA256SUMS` file. To check a download, put it in the same folder and run:
+This installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
+
+### RPM package (Fedora/openSUSE)
+
+From v1.6.0, each release also includes an `.rpm` for x86_64. Installing it with `dnf` (or `zypper` on openSUSE) pulls in GStreamer and the other system libraries, so you can skip the next section:
+
+```bash
+sudo dnf install ./KVM-Serial-v*-Linux-x86_64.rpm
+```
+
+Like the `.deb`, it installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
+
+### Verifying downloads
+
+Each release from v1.6.0 includes a `SHA256SUMS` file. To check a download, put it in the same folder and run:
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-This installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
-
 ### System Dependencies
 
-Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` installs them automatically.
+Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` and `.rpm` install them automatically.
 
 On Linux, Qt5 captures video through GStreamer. Its `camerabin` element (in the "bad" plugin set) and `v4l2src` (in the "good" set) are both required. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
 

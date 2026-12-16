@@ -42,11 +42,11 @@ This directory contains CI/CD workflows for the KVM Serial project.
    | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
    | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
    | `windows-latest` | Windows | x86_64 | `.exe` (onefile) |
-   | `ubuntu-latest` | Linux | x86_64 | `.AppImage` and `.deb` |
+   | `ubuntu-latest` | Linux | x86_64 | `.AppImage`, `.deb` and `.rpm` |
 
    Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
-   Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`
-   and `scripts/build-deb.sh`.
+   Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`,
+   `scripts/build-deb.sh` and `scripts/build-rpm.sh`.
 
 2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
    - Waits for every build to succeed
@@ -75,7 +75,7 @@ Tag pushed: v1.5.2
 - Auto-generated release notes
 - macOS: `KVM-Serial-v1.6.0-macOS-arm64.dmg` and `KVM-Serial-v1.6.0-macOS-x86_64.dmg`
 - Windows: `KVM-Serial-v1.6.0-Windows-x86_64.exe`
-- Linux: `KVM-Serial-v1.6.0-Linux-x86_64.AppImage` and `KVM-Serial-v1.6.0-Linux-x86_64.deb`
+- Linux: `KVM-Serial-v1.6.0-Linux-x86_64.AppImage`, `.deb` and `.rpm`
 - `SHA256SUMS`: checksums of the files above
 
 Asset names follow `KVM-Serial-{version}-{platform}-{arch}.{ext}`; see the comment at the top of

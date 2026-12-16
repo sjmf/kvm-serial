@@ -163,7 +163,7 @@ Automated builds are handled by GitHub Actions:
 - Build artifacts, named `KVM-Serial-{version}-{platform}-{arch}.{ext}`:
   - macOS: `KVM-Serial-{version}-macOS-arm64.dmg` and `KVM-Serial-{version}-macOS-x86_64.dmg` (ad-hoc signed)
   - Windows: `KVM-Serial-{version}-Windows-x86_64.exe`
-  - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage` and `KVM-Serial-{version}-Linux-x86_64.deb`
+  - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage`, `.deb` and `.rpm`
   - `SHA256SUMS`: checksums of the files above
 - Artifacts: Automatically attached to GitHub releases
 

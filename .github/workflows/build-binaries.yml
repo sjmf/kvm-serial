@@ -13,7 +13,7 @@ on:
 #   PLATFORM: macOS, Windows, Linux
 #   ARCH:     x86_64, arm64 (one spelling per CPU on every platform, so the .deb is
 #             Linux-x86_64 rather than Debian's amd64)
-#   EXT:      dmg, exe, AppImage, deb
+#   EXT:      dmg, exe, AppImage, deb, rpm
 env:
   VERSION: ${{ inputs.tag || github.sha }}
 
@@ -62,6 +62,8 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xfixes0 libxkbcommon-x11-0 libgl1 libegl1 libxcb-cursor0
+        # rpmbuild, for scripts/build-rpm.sh
+        sudo apt-get install -y rpm
 
     - name: Install dependencies
       run: |
@@ -165,6 +167,15 @@ jobs:
         # Package version comes from pyproject.toml; the filename matches the other assets
         scripts/build-deb.sh dist/kvm-gui "dist/${ASSET_STEM}.deb"
         dpkg-deb --info "dist/${ASSET_STEM}.deb"
+
+    - name: Build RPM package
+      if: runner.os == 'Linux'
+      run: |
+        # Package version comes from pyproject.toml; the filename matches the other assets
+        scripts/build-rpm.sh dist/kvm-gui "dist/${ASSET_STEM}.rpm"
+        rpm -qip "dist/${ASSET_STEM}.rpm"
+        rpm -qpR "dist/${ASSET_STEM}.rpm"
+        rpm -qplv "dist/${ASSET_STEM}.rpm"
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v7
