@@ -23,7 +23,8 @@ class TestKVMInitialization(
         """Test basic window initialization without GUI creation."""
         app = self.create_kvm_app()
 
-        # Verify basic attributes are set
+        # Verify basic attributes are set. CONFIG_FILE keeps the class default until
+        # __init_devices resolves it (deferred), so it is unchanged after construction.
         self.assertEqual(app.CONFIG_FILE, ".kvm_settings.ini")
         self.assertIn(9600, app.baud_rates)
         self.assertEqual(app.window_default_width, 1280)
@@ -159,9 +160,43 @@ class TestKVMInitialization(
             self.assertIn(rate, app.baud_rates)
 
     def test_config_file_path_setting(self):
-        """Test that config file path is set correctly."""
+        """Test that the config file path is resolved from the settings utility."""
         app = self.create_kvm_app()
+        app._resolve_config_file()
+        self.kvm_module.settings_util.config_file_path.assert_called_once_with()
+        self.assertEqual(
+            app.CONFIG_FILE, self.kvm_module.settings_util.config_file_path.return_value
+        )
+
+    def test_config_file_path_falls_back_to_default(self):
+        """If the settings directory can't be created, warn and keep the class default."""
+        self.kvm_module.settings_util.config_file_path.side_effect = PermissionError("denied")
+        app = self.create_kvm_app()
+        with patch("kvm_serial.kvm.QMessageBox.warning") as mock_warning:
+            app._resolve_config_file()
         self.assertEqual(app.CONFIG_FILE, ".kvm_settings.ini")
+        mock_warning.assert_called_once()
+
+    def test_init_devices_loads_from_resolved_path(self):
+        """The deferred settings load must use the resolved path, not the class default."""
+        app = self.create_kvm_app()
+        resolved = self.kvm_module.settings_util.config_file_path.return_value
+        for method in (
+            "_populate_serial_ports",
+            "_populate_baud_rates",
+            "_populate_video_devices",
+            "_populate_keyboard_layouts",
+            "_populate_protocol_menu",
+        ):
+            setattr(app, method, MagicMock())
+
+        with patch.object(self.kvm_module, "QTimer") as mock_timer:
+            app._KVMQtGui__init_devices()
+        delay, load_callback = mock_timer.singleShot.call_args.args
+
+        with patch.object(app, "_load_settings") as mock_load:
+            load_callback()
+        mock_load.assert_called_once_with(resolved)
 
     def test_initial_position_variables(self):
         """Test that initial position variables are set."""

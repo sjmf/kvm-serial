@@ -132,6 +132,9 @@ class KVMQtGui(QMainWindow):
     settings management for the SerialKVM tool.
     """
 
+    # Path of the settings INI file. _resolve_config_file() (deferred from __init_devices)
+    # overrides this with settings_util.config_file_path(); this relative default is only
+    # used if that lookup fails.
     CONFIG_FILE: str = ".kvm_settings.ini"
 
     baud_rates: list[int] = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200]
@@ -480,7 +483,31 @@ class KVMQtGui(QMainWindow):
         self._populate_video_devices()
         self._populate_keyboard_layouts()
         self._populate_protocol_menu()
+        # Resolve the settings path before scheduling the load: the lambda reads
+        # self.CONFIG_FILE when it fires, so it must already hold the resolved path.
+        self._resolve_config_file()
         QTimer.singleShot(10, lambda: self._load_settings(self.CONFIG_FILE))
+
+    def _resolve_config_file(self):
+        """
+        Set CONFIG_FILE to the per-user settings path. Runs deferred from __init_devices,
+        not __init__, so a failure can't stop the window opening and the warning dialog
+        has a visible parent.
+        """
+        try:
+            self.CONFIG_FILE = settings_util.config_file_path()
+        except OSError as e:
+            # Settings are not essential to start, so fall back to the class default.
+            # That may be unwritable too (e.g. "/" when launched from Finder), so the
+            # warning doesn't promise that saving will work.
+            logging.warning(f"Could not create settings directory ({e}); using {self.CONFIG_FILE}")
+            QMessageBox.warning(
+                self,
+                "Settings",
+                f"Could not create the settings directory:\n{e}\n\n"
+                f"Settings will be read from {os.path.abspath(self.CONFIG_FILE)} "
+                "and may not be saved.",
+            )
 
     def _update_status_bar(self):
         """
@@ -726,7 +753,13 @@ class KVMQtGui(QMainWindow):
             "protocol": self.protocol_var,
             "ch9350_state": str(self.ch9350_state_var),
         }
-        settings_util.save_settings(self.CONFIG_FILE, "KVM", settings_dict)
+        try:
+            settings_util.save_settings(self.CONFIG_FILE, "KVM", settings_dict)
+        except OSError as e:
+            # An exception escaping a Qt slot aborts the app (PyQt >= 5.5), so report it instead.
+            logging.error(f"Could not save settings to {self.CONFIG_FILE}: {e}")
+            QMessageBox.warning(self, "Save", f"Could not save configuration:\n{e}")
+            return
         logging.info("Settings saved to INI file.")
         QMessageBox.information(self, "Save", "Configuration saved.")
 

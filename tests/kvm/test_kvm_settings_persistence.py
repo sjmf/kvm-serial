@@ -184,6 +184,23 @@ class TestKVMSettingsPersistence(
             mock_save.assert_called_once_with(app.CONFIG_FILE, "KVM", expected_settings)
             mock_info.assert_called_once()
 
+    def test_save_settings_write_error_warns(self):
+        """A failed write shows a warning instead of raising out of the Qt slot."""
+        app = self.create_kvm_app()
+
+        with (
+            patch(
+                "kvm_serial.kvm.settings_util.save_settings",
+                side_effect=PermissionError("read-only"),
+            ),
+            patch("kvm_serial.kvm.QMessageBox.information") as mock_info,
+            patch("kvm_serial.kvm.QMessageBox.warning") as mock_warning,
+        ):
+            app._save_settings()
+
+            mock_warning.assert_called_once()
+            mock_info.assert_not_called()
+
     def test_boolean_settings_conversion(self):
         """Test proper conversion of boolean settings to/from strings."""
         app = self.create_kvm_app()

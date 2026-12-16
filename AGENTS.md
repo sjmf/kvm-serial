@@ -82,7 +82,7 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 - `VideoCaptureWorker(QThread)` — on-demand frame capture, communicates via Qt signals
 - `CameraEnumerationThread(QThread)` — async camera discovery (avoids macOS permission hang)
 - `VideoGraphicsView(QGraphicsView)` — subclassed to handle focus, keyboard, and mouse events
-- Settings persisted to `.kvm_settings.ini` via `kvm_serial/utils/settings.py`
+- Settings persisted to `kvm_settings.ini` in the per-user config dir (`settings.config_file_path()`, overridable with `$KVM_SERIAL_CONFIG`) via `kvm_serial/utils/settings.py`
 - `__init_devices()` is deferred via `QTimer.singleShot(0, ...)` to not block the event loop
 
 Video path: QTimer fires → `_request_video_frame()` → worker emits `frame_ready` → `_on_frame_ready()` converts BGR→RGB and renders to `QGraphicsScene`.
