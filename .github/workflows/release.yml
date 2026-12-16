@@ -76,8 +76,10 @@ jobs:
 
     steps:
     - name: Trigger binary builds workflow
+      # --ref runs the tag's own build-binaries.yml. Without it, GitHub uses the default
+      # branch's copy, which differs from the tag's when releasing from another branch.
       run: |
-        gh workflow run build-binaries.yml -f tag=${{ github.ref_name }}
+        gh workflow run build-binaries.yml --ref ${{ github.ref_name }} -f tag=${{ github.ref_name }}
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
