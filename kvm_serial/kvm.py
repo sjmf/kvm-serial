@@ -2116,6 +2116,12 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     app = QApplication(sys.argv)
 
+    # Wayland compositors ignore setWindowIcon() and take the icon from the .desktop file
+    # matching the window's app ID. Qt uses desktopFileName() for that, falling back to the
+    # executable name (kvm-gui), which doesn't match the kvm-serial.desktop installed by the
+    # .deb, .rpm and AppImage.
+    app.setDesktopFileName("kvm-serial")
+
     # Set application icon (used for title bar and taskbar)
     icon_path = _resource_path(os.path.join("assets", "icon.png"))
     if os.path.exists(icon_path):

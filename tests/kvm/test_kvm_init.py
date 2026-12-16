@@ -276,6 +276,27 @@ class TestKVMInitialization(
         self.assertIn("Version 0.0.0+test", mock_about.call_args.args[2])
 
 
+class TestMain(KVMTestBase):
+    """The application entry point, with the window and exit mocked."""
+
+    def _run_main(self):
+        # QIcon too: loading an image needs a real QApplication, which KVMTestBase mocks
+        with (
+            patch("kvm_serial.kvm.KVMQtGui") as mock_window,
+            patch("kvm_serial.kvm.QIcon"),
+            patch("kvm_serial.kvm.sys.exit") as mock_exit,
+        ):
+            self.kvm_module.main()
+        mock_window.return_value.show.assert_called_once()
+        mock_exit.assert_called_once()
+        return self.kvm_module.QApplication.return_value
+
+    def test_desktop_file_name_matches_installed_desktop_entry(self):
+        # Wayland takes the icon from the .desktop file matching this app ID
+        app = self._run_main()
+        app.setDesktopFileName.assert_called_once_with("kvm-serial")
+
+
 if __name__ == "__main__":
     # Run tests with verbose output
     unittest.main(verbosity=2)
