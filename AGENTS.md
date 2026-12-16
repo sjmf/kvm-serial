@@ -84,6 +84,7 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 - `VideoGraphicsView(QGraphicsView)` — subclassed to handle focus, keyboard, and mouse events
 - Settings persisted to `kvm_settings.ini` in the per-user config dir (`settings.config_file_path()`, overridable with `$KVM_SERIAL_CONFIG`) via `kvm_serial/utils/settings.py`
 - `__init_devices()` is deferred via `QTimer.singleShot(0, ...)` to not block the event loop
+- Update check (#55): `kvm_serial/utils/updates.py` holds everything that doesn't need Qt (fetching the latest GitHub release with `urllib` + `truststore` in a daemon thread, choosing the download for this install, and the notice text). `kvm.py` only relays results through `UpdateCheckSignals` and owns the first-launch prompt, the menu items and the notice. The choice is saved to `[Updates] check_on_startup`. Keep new update logic in `updates.py`, not `kvm.py`.
 
 Video path: QTimer fires → `_request_video_frame()` → worker emits `frame_ready` → `_on_frame_ready()` converts BGR→RGB and renders to `QGraphicsScene`.
 

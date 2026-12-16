@@ -166,6 +166,9 @@ Automated builds are handled by GitHub Actions:
   - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage`, `.deb` and `.rpm`
   - `SHA256SUMS`: checksums of the files above
 - Artifacts: Automatically attached to GitHub releases
+- The in-app update checker builds the file name it expects from this naming format, so
+  installed copies rely on it: don't rename the assets (see the comment at the top of
+  `build-binaries.yml`)
 
 ### Code Signing Status
 
