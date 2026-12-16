@@ -45,6 +45,7 @@ hiddenimports = [
     # Other dependencies
     'screeninfo',
     'toml',
+    'truststore',  # Update check: HTTPS against the OS certificate store
 
     # KVM serial modules
     'kvm_serial',
@@ -60,6 +61,7 @@ hiddenimports = [
     'kvm_serial.utils.settings',
     'kvm_serial.utils.communication',
     'kvm_serial.utils.version',
+    'kvm_serial.utils.updates',
 ]
 
 # Collect any data files from kvm_serial package

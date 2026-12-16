@@ -1,18 +1,27 @@
 """
-Update-check logic: decide whether a newer release exists and which download suits this install.
+Update check: fetch the latest release, decide whether it's newer than the running version and
+which download suits this install, and word the result.
 
-This module does no network I/O and doesn't use Qt. The GUI fetches RELEASES_API_URL and passes
-the decoded JSON to find_update().
+Nothing here uses Qt. The GUI starts check_in_background(), passes the decoded JSON it gets back
+to find_update(), and shows notice_html() or no_update_message().
 """
 
+import html
+import http.client
+import json
 import os
 import platform
 import re
+import ssl
 import sys
+import threading
+import urllib.request
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional, TypeGuard
+from typing import Any, Callable, Optional, TypeGuard
 from urllib.parse import urlparse
+
+import truststore
 
 # Source of truth for the latest release. GitHub rather than PyPI because PyPI doesn't host the
 # binaries. The "latest" endpoint excludes drafts and pre-releases.
@@ -20,6 +29,11 @@ from urllib.parse import urlparse
 # answering with its last release. Publish a final release here whose notes point to the new
 # home, so every older copy is told where to go.
 RELEASES_API_URL = "https://api.github.com/repos/sjmf/kvm-serial/releases/latest"
+
+# Give up after this many seconds, and refuse responses larger than this (GitHub's "latest
+# release" JSON is a few KB)
+UPDATE_CHECK_TIMEOUT = 10
+_MAX_RELEASE_RESPONSE_BYTES = 1024 * 1024
 
 # Leading dotted-numeric part of a version or tag: "v1.5.8" -> "1.5.8", "1.6.0+test" -> "1.6.0"
 _VERSION_RE = re.compile(r"^[vV]?(\d+(?:\.\d+)*)")
@@ -261,3 +275,99 @@ def find_update(
         download_url=pick_asset(release, kind, system, machine),
         install_kind=kind,
     )
+
+
+def fetch_latest_release(current_version: str, timeout: float = UPDATE_CHECK_TIMEOUT) -> Any:
+    """
+    GET RELEASES_API_URL and return the decoded JSON for find_update().
+
+    Blocking: call it off the GUI thread (check_in_background() does). Raises OSError (network
+    errors, timeouts, HTTP errors such as GitHub's rate limit), http.client.HTTPException (a
+    broken response, e.g. the connection dropping mid-body; urllib doesn't wrap all of these)
+    or ValueError (malformed or oversized response).
+
+    Uses Python's TLS rather than Qt's, which can't load OpenSSL 3 on Linux. truststore checks
+    certificates against the operating system's store, so CA distrust shipped in OS updates
+    applies here too, and frozen builds don't depend on a CA bundle path baked in where Python
+    was built.
+    """
+    context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    request = urllib.request.Request(
+        RELEASES_API_URL,
+        headers={
+            "Accept": "application/vnd.github+json",
+            # GitHub's API rejects requests without a User-Agent
+            "User-Agent": f"kvm-serial/{current_version}",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
+        body = response.read(_MAX_RELEASE_RESPONSE_BYTES + 1)
+    if len(body) > _MAX_RELEASE_RESPONSE_BYTES:
+        raise ValueError("release information response is too large")
+    return json.loads(body)
+
+
+def check_in_background(
+    current_version: str,
+    on_result: Callable[[Any], None],
+    on_error: Callable[[str], None],
+) -> threading.Thread:
+    """
+    Run fetch_latest_release() in a daemon thread, then call on_result(decoded JSON) or
+    on_error(message). The callbacks run in that thread, so a GUI must hand the result to its
+    own thread (the Qt GUI emits a signal). Daemon, so quitting never waits on a slow network.
+    """
+
+    def run():
+        try:
+            data = fetch_latest_release(current_version)
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            on_error(str(e) or type(e).__name__)
+            return
+        on_result(data)
+
+    thread = threading.Thread(target=run, name="update-check", daemon=True)
+    thread.start()
+    return thread
+
+
+def notice_html(update: UpdateInfo, current_version: str) -> str:
+    """
+    Rich text for the update notice: the new version, how to get it for this install, and the
+    release notes. The tag and URLs come from the network, so they're escaped.
+    """
+    latest = html.escape(update.latest_version)
+    release_url = html.escape(update.release_url, quote=True)
+    parts = [
+        f"<p><b>KVM Serial {latest}</b> is available. "
+        f"You have {html.escape(current_version)}.</p>"
+    ]
+    if update.install_kind is InstallKind.PYTHON_PACKAGE:
+        parts.append(
+            "<p>Update the <code>kvm-serial</code> package with the package manager you "
+            "installed it with, for example <code>pip install --upgrade kvm-serial</code>.</p>"
+        )
+    elif update.download_url is not None:
+        download_url = html.escape(update.download_url, quote=True)
+        parts.append(f"<p><a href='{download_url}'>Download {latest}</a></p>")
+    else:
+        # No download for this install (an unpackaged binary, or not uploaded yet)
+        parts.append("<p>Download it from the release page.</p>")
+    parts.append(f"<p><a href='{release_url}'>Release notes</a></p>")
+    return "".join(parts)
+
+
+def no_update_message(data: Any, current_version: str) -> tuple[str, bool]:
+    """
+    What a manual check reports when find_update() found nothing: (message, is_problem).
+    is_problem is True when the check couldn't be completed, rather than finding no update.
+    """
+    if parse_version(current_version) is None:
+        return (
+            f"Couldn't tell which version is running ({current_version}), "
+            "so it can't be compared with the latest release.",
+            True,
+        )
+    if parse_release(data) is None:
+        return "The release information from GitHub couldn't be read.", True
+    return f"You're running the latest version of KVM Serial ({current_version}).", False

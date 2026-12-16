@@ -1,6 +1,13 @@
 """Tests for kvm_serial/utils/updates.py"""
 
+import html
+import http.client
+import io
+import json
+import ssl
 import sys
+import urllib.error
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -367,3 +374,140 @@ class TestFindUpdate:
         update = updates.find_update(RELEASE_JSON, CURRENT)
         assert update is not None
         assert update.install_kind is InstallKind.PYTHON_PACKAGE
+
+
+class TestFetchLatestRelease:
+    """The HTTPS request, with urlopen mocked."""
+
+    @staticmethod
+    def _response(body: bytes):
+        response = MagicMock()
+        response.__enter__.return_value = io.BytesIO(body)
+        return response
+
+    def test_request_and_decoding(self):
+        body = json.dumps(RELEASE_JSON).encode()
+        with patch.object(
+            updates.urllib.request, "urlopen", return_value=self._response(body)
+        ) as mock_urlopen:
+            assert updates.fetch_latest_release(CURRENT) == RELEASE_JSON
+
+        request = mock_urlopen.call_args.args[0]
+        assert request.full_url == updates.RELEASES_API_URL
+        assert request.get_header("User-agent") == f"kvm-serial/{CURRENT}"
+        assert request.get_header("Accept") == "application/vnd.github+json"
+        assert mock_urlopen.call_args.kwargs["timeout"] == updates.UPDATE_CHECK_TIMEOUT
+        # Certificates are checked against the OS store via truststore
+        context = mock_urlopen.call_args.kwargs["context"]
+        assert isinstance(context, updates.truststore.SSLContext)
+        assert context.protocol == ssl.PROTOCOL_TLS_CLIENT
+
+    def test_malformed_json_raises_value_error(self):
+        with patch.object(updates.urllib.request, "urlopen", return_value=self._response(b"<")):
+            with pytest.raises(ValueError):
+                updates.fetch_latest_release(CURRENT)
+
+    def test_oversized_response_raises_value_error(self):
+        body = b" " * (1024 * 1024 + 1)
+        with patch.object(updates.urllib.request, "urlopen", return_value=self._response(body)):
+            with pytest.raises(ValueError, match="too large"):
+                updates.fetch_latest_release(CURRENT)
+
+    def test_network_errors_raise_os_error(self):
+        error = urllib.error.URLError("unreachable")
+        with patch.object(updates.urllib.request, "urlopen", side_effect=error):
+            with pytest.raises(OSError):
+                updates.fetch_latest_release(CURRENT)
+
+
+class TestCheckInBackground:
+    """The daemon thread and its callbacks, with fetch_latest_release mocked."""
+
+    def _run(self, **fetch):
+        on_result, on_error = MagicMock(), MagicMock()
+        with patch.object(updates, "fetch_latest_release", **fetch) as mock_fetch:
+            thread = updates.check_in_background(CURRENT, on_result, on_error)
+            thread.join(timeout=5)
+        assert not thread.is_alive()
+        assert thread.daemon
+        mock_fetch.assert_called_once_with(CURRENT)
+        return on_result, on_error
+
+    def test_result_passed_to_on_result(self):
+        on_result, on_error = self._run(return_value=RELEASE_JSON)
+        on_result.assert_called_once_with(RELEASE_JSON)
+        on_error.assert_not_called()
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            OSError("unreachable"),
+            ValueError("bad JSON"),
+            # Not an OSError: the connection dropping mid-body, which urllib doesn't wrap
+            http.client.IncompleteRead(b"partial"),
+        ],
+    )
+    def test_errors_passed_to_on_error(self, error):
+        on_result, on_error = self._run(side_effect=error)
+        on_error.assert_called_once_with(str(error))
+        on_result.assert_not_called()
+
+    def test_error_without_message_reports_its_type(self):
+        on_result, on_error = self._run(side_effect=http.client.HTTPException())
+        on_error.assert_called_once_with("HTTPException")
+        on_result.assert_not_called()
+
+
+class TestNoticeHtml:
+    def _update(
+        self,
+        latest_version: str = "v1.6.0",
+        release_url: str = RELEASE_JSON["html_url"],
+        download_url: str | None = _DL + "KVM-Serial-v1.6.0-macOS-arm64.dmg",
+        install_kind: InstallKind = InstallKind.FROZEN,
+    ) -> updates.UpdateInfo:
+        return updates.UpdateInfo(latest_version, release_url, download_url, install_kind)
+
+    def test_download_link(self):
+        text = updates.notice_html(self._update(), CURRENT)
+        assert f"<a href='{_DL}KVM-Serial-v1.6.0-macOS-arm64.dmg'>Download v1.6.0</a>" in text
+        assert f"<a href='{RELEASE_JSON['html_url']}'>Release notes</a>" in text
+        assert f"You have {html.escape(CURRENT)}" in text
+
+    def test_python_package_gets_package_manager_note(self):
+        update = self._update(download_url=None, install_kind=InstallKind.PYTHON_PACKAGE)
+        text = updates.notice_html(update, CURRENT)
+        assert "pip install --upgrade kvm-serial" in text
+        assert "Download" not in text
+        assert "Release notes" in text
+
+    def test_no_download_points_at_release_page(self):
+        text = updates.notice_html(self._update(download_url=None), CURRENT)
+        assert "release page" in text
+        assert "Download v1.6.0" not in text
+
+    def test_values_from_network_are_escaped(self):
+        update = self._update(
+            latest_version="<b>v9</b>", release_url="https://github.com/x'onclick='y"
+        )
+        text = updates.notice_html(update, CURRENT)
+        assert "<b>v9</b>" not in text
+        assert "&lt;b&gt;v9&lt;/b&gt;" in text
+        assert "https://github.com/x&#x27;onclick=&#x27;y" in text
+
+
+class TestNoUpdateMessage:
+    def test_up_to_date(self):
+        message, is_problem = updates.no_update_message(RELEASE_JSON, "1.6.0")
+        assert "latest version" in message and "1.6.0" in message
+        assert not is_problem
+
+    def test_unknown_running_version(self):
+        message, is_problem = updates.no_update_message(RELEASE_JSON, "unknown")
+        assert "Couldn't tell which version" in message
+        assert is_problem
+
+    def test_unreadable_release(self):
+        message, is_problem = updates.no_update_message({"message": "Not Found"}, "1.6.0")
+        assert "couldn't be read" in message
+        assert is_problem
