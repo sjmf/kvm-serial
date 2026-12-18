@@ -45,6 +45,22 @@ class MouseOp(BaseOp):
 
         return True
 
+    def on_move_relative(self, dx, dy):
+        """
+        Send a relative movement, split into reports that fit the signed 8-bit
+        deltas of the relative mouse frame (-127..+127). Used by the headless
+        listener when the local cursor is held still (#45).
+        """
+        logging.debug(f"Mouse moved by ({dx}, {dy}) buttons={self._buttons:#x}")
+        while dx or dy:
+            step_x = max(-127, min(127, dx))
+            step_y = max(-127, min(127, dy))
+            self.hid_serial_out.send_mouse_relative(self._buttons, step_x, step_y, 0)
+            dx -= step_x
+            dy -= step_y
+
+        return True
+
     def on_click(self, x, y, button: MouseButton, down):
         # Update held-button bitmask: set on press, clear on release. Other
         # buttons remain held -- supports e.g. middle-click held while

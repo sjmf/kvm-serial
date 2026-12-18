@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import logging
-from pynput.mouse import Button, Listener
+import sys
+from pynput.mouse import Button, Controller, Listener
 from serial import Serial
 from screeninfo import get_monitors
 
@@ -11,8 +12,20 @@ logger = logging.getLogger(__name__)
 
 
 class MouseListener(InputHandler):
-    def __init__(self, serial, block=True):
+    def __init__(self, serial, block=True, relative=None):
         self.op = MouseOp(serial)
+
+        # On Windows, block=True makes pynput's low-level hook swallow every
+        # event, so the local cursor never moves. The coordinates the hook
+        # reports are where the cursor *would* go: the stuck position plus one
+        # event's motion. Absolute reports built from them jitter around that
+        # point (#45). Send relative motion there instead, measured against
+        # the cursor's current position. Other platforms keep absolute reports
+        # until they are tested with block=True; pass relative= to override.
+        if relative is None:
+            relative = block and sys.platform == "win32"
+        self.relative = relative
+        self._cursor = Controller()
 
         self.thread = Listener(
             on_move=self.on_move,
@@ -30,6 +43,8 @@ class MouseListener(InputHandler):
 
         # Get screen dimensions
         monitor = get_monitors()[0]
+        self._x = monitor.x
+        self._y = monitor.y
         self._width = monitor.width
         self._height = monitor.height
 
@@ -54,6 +69,8 @@ class MouseListener(InputHandler):
         self.thread.join()
 
     def start(self):
+        if self.relative:
+            self._centre_cursor()
         self.thread.start()
 
     def stop(self):
@@ -61,6 +78,13 @@ class MouseListener(InputHandler):
         self.thread.join()
 
     def on_move(self, x, y):
+        if self.relative:
+            # Before the hook lets an event through, the cursor is still where
+            # it was, so this is the motion of this event alone. Reading the
+            # position on every event (not once at start) means an event that
+            # does reach the OS can't leave a lasting offset on the target.
+            cursor_x, cursor_y = self._cursor.position
+            return self.op.on_move_relative(x - cursor_x, y - cursor_y)
         return self.op.on_move(x, y, self._width, self._height)
 
     def on_click(self, x, y, button: Button, down):
@@ -68,6 +92,14 @@ class MouseListener(InputHandler):
 
     def on_scroll(self, x, y, dx, dy):
         return self.op.on_scroll(x, y, dx, dy)
+
+    def _centre_cursor(self):
+        """
+        Park the local cursor in the middle of the screen before the hook
+        starts swallowing events. Windows clamps the hook's coordinates to the
+        screen, so a cursor held at an edge would report no motion towards it.
+        """
+        self._cursor.position = (self._x + self._width // 2, self._y + self._height // 2)
 
 
 def mouse_main():

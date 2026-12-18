@@ -79,7 +79,7 @@ class TestMouse:
             from kvm_serial.backend.mouse import MouseListener
 
             mock_comm = _datacomm_manager.comm
-            listener = MouseListener(mock_serial)
+            listener = MouseListener(mock_serial, relative=False)
             listener._width = 1920
             listener._height = 1080
 
@@ -133,7 +133,7 @@ class TestMouse:
             from kvm_serial.backend.implementations.mouseop import MouseButton
 
             mock_comm = _datacomm_manager.comm
-            listener = MouseListener(mock_serial)
+            listener = MouseListener(mock_serial, relative=False)
             listener._width = 1920
             listener._height = 1080
 
