@@ -226,6 +226,165 @@ class TestMouse:
                 mock_comm.send_mouse_relative.reset_mock()
 
 
+def _stuck_cursor_listener(MouseListener, mock_serial, relative, cursor=(960, 540)):
+    """
+    Build a listener whose local cursor never moves, as on Windows when the
+    low-level hook suppresses every event. pynput then reports each
+    event at the stuck cursor position plus that event's motion.
+    """
+    listener = MouseListener(mock_serial, relative=relative)
+    listener._x, listener._y = 0, 0
+    listener._width, listener._height = 1920, 1080
+    listener._cursor = MagicMock()
+    listener._cursor.position = cursor
+    return listener
+
+
+class TestMouseSuppressed:
+    """Headless mouse capture with the local cursor held still."""
+
+    # Ten events moving right and down by (5, 3) each.
+    MOTION = [(5, 3)] * 10
+
+    def test_absolute_reports_jitter_when_cursor_held(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        Documents the bug: absolute reports built from a suppressed hook's
+        coordinates never get further than one event from the stuck cursor,
+        however far the mouse moves.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=False)
+
+            for dx, dy in self.MOTION:
+                listener.on_move(960 + dx, 540 + dy)
+
+            positions = {c.args[1:3] for c in mock_comm.send_mouse_absolute.call_args_list}
+            assert positions == {(965, 543)}
+
+    def test_relative_reports_follow_motion_when_cursor_held(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """In relative mode the target moves by each event's motion."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+
+            for dx, dy in self.MOTION:
+                assert listener.on_move(960 + dx, 540 + dy) is True
+
+            mock_comm.send_mouse_absolute.assert_not_called()
+            assert mock_comm.send_mouse_relative.call_args_list == [((0, 5, 3, 0),)] * 10
+
+    def test_relative_follows_cursor_if_it_moves(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        If an event does reach the OS and moves the cursor, the next event is
+        measured from where the cursor is now, so the target isn't left offset.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+
+            listener._cursor.position = (1000, 600)
+            listener.on_move(1002, 601)
+
+            mock_comm.send_mouse_relative.assert_called_once_with(0, 2, 1, 0)
+
+    def test_relative_drag_keeps_button_held(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+            from kvm_serial.backend.implementations.mouseop import MouseButton
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            left = MagicMock()
+            listener.pynput_button_mapping = {left: MouseButton.LEFT}  # type: ignore
+
+            listener.on_click(960, 540, left, True)
+            listener.on_move(970, 540)
+            listener.on_click(960, 540, left, False)
+
+            assert mock_comm.send_mouse_relative.call_args_list == [
+                ((0x01, 0, 0, 0),),
+                ((0x01, 10, 0, 0),),
+                ((0x00, 0, 0, 0),),
+            ]
+
+    def test_default_mode_by_platform(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        """Relative mode is the default only when blocking on Windows."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            # (platform, block, expected relative)
+            cases = [
+                ("win32", True, True),
+                ("win32", False, False),
+                ("darwin", True, False),
+                ("linux", True, False),
+            ]
+            for platform, block, expected in cases:
+                with patch("sys.platform", platform):
+                    listener = MouseListener(mock_serial, block=block)
+                assert listener.relative is expected, (platform, block)
+
+    def test_start_centres_cursor_in_relative_mode(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        Windows clamps the hook's coordinates to the screen, so a cursor held
+        at an edge would report no motion towards that edge.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            for relative, expected in [(True, (960, 540)), (False, (5, 5))]:
+                listener = _stuck_cursor_listener(
+                    MouseListener, mock_serial, relative=relative, cursor=(5, 5)
+                )
+                listener.thread = MagicMock()
+                listener.start()
+                assert listener._cursor.position == expected, relative
+
+
+class TestMouseOpRelative:
+    def test_on_move_relative_splits_large_motion(self, _datacomm_manager):
+        """Relative reports carry signed 8-bit deltas, so big moves are split."""
+        from kvm_serial.backend.implementations.mouseop import MouseOp
+
+        mock_comm = _datacomm_manager.comm
+        op = MouseOp(MagicMock())
+
+        assert op.on_move_relative(300, -10) is True
+
+        assert mock_comm.send_mouse_relative.call_args_list == [
+            ((0, 127, -10, 0),),
+            ((0, 127, 0, 0),),
+            ((0, 46, 0, 0),),
+        ]
+
+    def test_on_move_relative_sends_nothing_without_motion(self, _datacomm_manager):
+        from kvm_serial.backend.implementations.mouseop import MouseOp
+
+        mock_comm = _datacomm_manager.comm
+        op = MouseOp(MagicMock())
+
+        assert op.on_move_relative(0, 0) is True
+
+        mock_comm.send_mouse_relative.assert_not_called()
+
+
 # ---
 # Test for mouse_main
 @patch("serial.Serial", MockSerial)
