@@ -158,6 +158,30 @@ class TestControl:
             finally:
                 stop_threads()
 
+    def test_ch9350_absolute_states_refuse_relative_mouse(self):
+        """CH9350 states 3/4 can't send relative motion: refuse to start when
+        --mouse would be relative, allow it when the mouse is absolute."""
+        from kvm_serial.control import _build_comm_cls, parse_args
+
+        # (extra argv, platform.system(), refuses)
+        cases = [
+            (["--mouse", "--ch9350-state", "3"], "Windows", True),
+            (["--mouse", "--ch9350-state", "4", "--mouse-mode", "relative"], "Windows", True),
+            (["--mouse", "--ch9350-state", "3", "--mouse-mode", "absolute"], "Windows", False),
+            (["--mouse", "--ch9350-state", "3"], "Darwin", False),
+            (["--mouse", "--ch9350-state", "2"], "Windows", False),
+            (["--ch9350-state", "3", "--mouse-mode", "relative"], "Windows", False),
+        ]
+        for extra, system, refuses in cases:
+            argv = ["control.py", "/dev/ttyUSB0", "--ch9350", *extra]
+            with patch("sys.argv", argv), patch("platform.system", return_value=system):
+                args = parse_args()
+                if refuses:
+                    with pytest.raises(SystemExit):
+                        _build_comm_cls(args)
+                else:
+                    assert _build_comm_cls(args) is not None, (extra, system)
+
     def test_relative_mouse_mode_only_on_windows(self):
         """--mouse-mode relative is refused at parse time outside Windows."""
         from kvm_serial.control import parse_args
