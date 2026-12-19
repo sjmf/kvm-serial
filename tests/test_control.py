@@ -194,6 +194,24 @@ class TestControl:
         with patch("sys.argv", argv), patch("platform.system", return_value="Windows"):
             assert parse_args().mouse_mode == "relative"
 
+    @patch("sys.argv", ["control.py", "/dev/ttyUSB0", "-n"])
+    def test_main_opens_port_with_write_timeout(self):
+        """A stalled serial write must raise rather than block the listener."""
+        from kvm_serial import control
+
+        with (
+            patch.object(control, "Serial") as serial_cls,
+            patch.object(control, "start_threads"),
+            patch.object(control, "join_threads"),
+            patch.object(control, "stop_threads"),
+        ):
+            control.main()
+
+        serial_cls.assert_called_once_with(
+            "/dev/ttyUSB0", 9600, write_timeout=control.WRITE_TIMEOUT_S
+        )
+        assert 0 < control.WRITE_TIMEOUT_S < 1
+
     def test_mouse_mode_warnings(self, caplog):
         from kvm_serial.control import log_warnings, parse_args
 
