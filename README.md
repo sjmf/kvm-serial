@@ -170,7 +170,7 @@ Use `python control.py --help` to view all available options. By default, the CH
 
 Mouse capture is provided using the parameter `--mouse` (`-e`). Appropriate system permissions (Privacy and Security) may be required on macOS.
 
-Local mouse input is blocked while it is captured. `--mouse-mode` sets how motion is sent: `auto` (the default) sends relative motion on Windows, where absolute positions jitter while input is blocked, and absolute positions elsewhere. Use `absolute` or `relative` to force a mode; `relative` outside Windows is experimental.
+Local mouse input is blocked while it is captured. `--mouse-mode` sets how motion is sent: `auto` (the default) sends relative motion on Windows, where absolute positions jitter while input is blocked, and absolute positions elsewhere. Use `absolute` or `relative` to force a mode; `relative` is only supported on Windows.
 
 For live video, use the GUI (`kvm-gui`). See [MODES.md](docs/MODES.md) for keyboard capture mode options.
 
