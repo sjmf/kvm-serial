@@ -90,6 +90,7 @@ class TestControl:
         # CH9329 is the default; --ch9350 is opt-in.
         assert not args.ch9350
         assert args.ch9350_state == 2
+        assert args.mouse_mode == "auto"
 
     @patch("sys.argv", ["control.py", "/dev/ttyUSB0"])
     def test_build_comm_cls_defaults_to_ch9329(self):
@@ -130,6 +131,66 @@ class TestControl:
         comm = factory(MockSerial())
         assert isinstance(comm, CH9350Comm)
         assert comm.state == 3
+
+    @patch("sys.argv", ["control.py", "/dev/ttyUSB0", "--mouse-mode", "sideways"])
+    def test_mouse_mode_rejects_unknown_value(self):
+        from kvm_serial.control import parse_args
+
+        with pytest.raises(SystemExit):
+            parse_args()
+
+    def test_mouse_mode_passed_to_mouse_listener(self):
+        """--mouse-mode picks MouseListener's relative= argument; auto leaves it to the listener."""
+        from kvm_serial.control import parse_args, start_threads, stop_threads
+        from tests._utilities import MockSerial
+
+        # (mouse_mode, expected relative=)
+        cases = [("auto", None), ("absolute", False), ("relative", True)]
+        for mouse_mode, expected in cases:
+            argv = ["control.py", "/dev/ttyUSB0", "--mouse", "-n", "--mouse-mode", mouse_mode]
+            with patch("sys.argv", argv), patch("platform.system", return_value="Windows"):
+                args = parse_args()
+            self.mouse_listener_cls.reset_mock()
+            try:
+                start_threads(args, MockSerial())
+                _, kwargs = self.mouse_listener_cls.call_args
+                assert kwargs["relative"] is expected, mouse_mode
+            finally:
+                stop_threads()
+
+    def test_relative_mouse_mode_only_on_windows(self):
+        """--mouse-mode relative is refused at parse time outside Windows."""
+        from kvm_serial.control import parse_args
+
+        argv = ["control.py", "/dev/ttyUSB0", "--mouse", "--mouse-mode", "relative"]
+        for system in ["Darwin", "Linux"]:
+            with patch("sys.argv", argv), patch("platform.system", return_value=system):
+                with pytest.raises(SystemExit):
+                    parse_args()
+        with patch("sys.argv", argv), patch("platform.system", return_value="Windows"):
+            assert parse_args().mouse_mode == "relative"
+
+    def test_mouse_mode_warnings(self, caplog):
+        from kvm_serial.control import log_warnings, parse_args
+
+        # (extra argv, platform.system(), expected warning or None)
+        cases = [
+            (["--mouse-mode", "relative"], "Windows", "no effect without --mouse"),
+            (["--mouse", "--mouse-mode", "relative"], "Windows", None),
+            (["--mouse"], "Linux", None),
+        ]
+        for extra, system, expected in cases:
+            argv = ["control.py", "/dev/ttyUSB0", *extra]
+            with patch("sys.argv", argv), patch("platform.system", return_value=system):
+                args = parse_args()
+            caplog.clear()
+            with patch("platform.system", return_value=system), caplog.at_level("WARNING"):
+                log_warnings(args)
+            mouse_mode_warnings = [r.message for r in caplog.records if "--mouse-mode" in r.message]
+            if expected is None:
+                assert mouse_mode_warnings == [], (extra, system)
+            else:
+                assert any(expected in m for m in mouse_mode_warnings), (extra, system)
 
     def test_stop_threads(self):
         """Test stop_threads function with mock objects"""
