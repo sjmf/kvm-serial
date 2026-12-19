@@ -236,6 +236,23 @@ def log_warnings(args):
         logging.warning("Consider using --mode='pynput' with --mouse (-e)")
     if args.mouse_mode != "auto" and not args.mouse:
         logging.warning("--mouse-mode has no effect without --mouse (-e)")
+    if args.mouse and _mouse_is_relative(args) and _in_remote_desktop_session():
+        logging.warning(
+            "Running over Remote Desktop: relative mouse motion doesn't work here. "
+            "Use --mouse-mode absolute, which does."
+        )
+
+
+def _in_remote_desktop_session():
+    """Whether this is a Windows Remote Desktop session. Over RDP the hook's
+    coordinates follow the client's pointer rather than the parked cursor, so
+    relative deltas are wrong, while absolute positions are still correct."""
+    if platform.system() != "Windows":
+        return False
+    import ctypes
+
+    SM_REMOTESESSION = 0x1000
+    return bool(ctypes.windll.user32.GetSystemMetrics(SM_REMOTESESSION))
 
 
 def set_signalhandlers(args):

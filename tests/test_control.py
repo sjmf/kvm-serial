@@ -213,6 +213,7 @@ class TestControl:
         assert 0 < control.WRITE_TIMEOUT_S < 1
 
     def test_mouse_mode_warnings(self, caplog):
+        from kvm_serial import control
         from kvm_serial.control import log_warnings, parse_args
 
         # (extra argv, platform.system(), expected warning or None)
@@ -226,13 +227,61 @@ class TestControl:
             with patch("sys.argv", argv), patch("platform.system", return_value=system):
                 args = parse_args()
             caplog.clear()
-            with patch("platform.system", return_value=system), caplog.at_level("WARNING"):
+            with (
+                patch("platform.system", return_value=system),
+                patch.object(control, "_in_remote_desktop_session", return_value=False),
+                caplog.at_level("WARNING"),
+            ):
                 log_warnings(args)
             mouse_mode_warnings = [r.message for r in caplog.records if "--mouse-mode" in r.message]
             if expected is None:
                 assert mouse_mode_warnings == [], (extra, system)
             else:
                 assert any(expected in m for m in mouse_mode_warnings), (extra, system)
+
+    def test_remote_desktop_warning(self, caplog):
+        """Over RDP, warn that relative mode fails and absolute mode works."""
+        from kvm_serial import control
+
+        # (extra argv, remote session, expect warning)
+        cases = [
+            (["--mouse"], True, True),
+            (["--mouse", "--mouse-mode", "relative"], True, True),
+            (["--mouse", "--mouse-mode", "absolute"], True, False),
+            (["--mouse"], False, False),
+            ([], True, False),
+        ]
+        for extra, remote, expected in cases:
+            argv = ["control.py", "COM3", *extra]
+            with (
+                patch("sys.argv", argv),
+                patch("platform.system", return_value="Windows"),
+                patch.object(control, "_in_remote_desktop_session", return_value=remote),
+            ):
+                args = control.parse_args()
+                caplog.clear()
+                with caplog.at_level("WARNING"):
+                    control.log_warnings(args)
+            warned = any("Remote Desktop" in r.message for r in caplog.records)
+            assert warned is expected, (extra, remote)
+
+    def test_in_remote_desktop_session(self):
+        """Reads SM_REMOTESESSION on Windows; always False elsewhere."""
+        import ctypes
+        from kvm_serial.control import _in_remote_desktop_session
+
+        windll = MagicMock()
+        with patch.object(ctypes, "windll", windll, create=True):
+            for metric, expected in [(1, True), (0, False)]:
+                windll.user32.GetSystemMetrics.return_value = metric
+                with patch("platform.system", return_value="Windows"):
+                    assert _in_remote_desktop_session() is expected
+            windll.user32.GetSystemMetrics.assert_called_with(0x1000)
+
+            windll.reset_mock()
+            with patch("platform.system", return_value="Darwin"):
+                assert _in_remote_desktop_session() is False
+            windll.user32.GetSystemMetrics.assert_not_called()
 
     def test_stop_threads(self):
         """Test stop_threads function with mock objects"""
