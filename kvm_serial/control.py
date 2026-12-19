@@ -50,6 +50,11 @@ def _build_comm_cls(args):
     return CH9329Comm
 
 
+# --mouse-mode -> MouseListener(relative=...). None lets the listener choose:
+# relative when suppressing input on Windows, absolute elsewhere.
+MOUSE_MODES = {"auto": None, "absolute": False, "relative": True}
+
+
 def start_threads(args, serial_port):
     """Construct the DataCommManager, attach listeners per CLI flags, and
     start everything.
@@ -67,7 +72,7 @@ def start_threads(args, serial_port):
     if args.mouse:
         from kvm_serial.backend.mouse import MouseListener
 
-        mgr.attach(MouseListener(serial_port))
+        mgr.attach(MouseListener(serial_port, relative=MOUSE_MODES[args.mouse_mode]))
 
     # Do not capture keyboard with --no-keyboard (-n)
     if not args.no_keyboard:
@@ -151,6 +156,15 @@ def parse_args():
         help="Capture mouse input",
         action="store_true",
     )
+    parser.add_argument(
+        "--mouse-mode",
+        help="How mouse motion is sent with --mouse (default auto: relative on Windows, "
+        "where absolute positions jitter while local input is blocked; absolute "
+        "elsewhere). Relative mode outside Windows is experimental.",
+        default="auto",
+        type=str,
+        choices=list(MOUSE_MODES),
+    )
     proto_group = parser.add_mutually_exclusive_group()
     proto_group.add_argument(
         "--ch9329",
@@ -191,6 +205,10 @@ def log_warnings(args):
         logging.warning("Consider using --mode='pynput' with --sigint=ignore")
     if args.mode != "pynput" and args.mouse:
         logging.warning("Consider using --mode='pynput' with --mouse (-e)")
+    if args.mouse_mode != "auto" and not args.mouse:
+        logging.warning("--mouse-mode has no effect without --mouse (-e)")
+    if args.mouse and args.mouse_mode == "relative" and platform.system() != "Windows":
+        logging.warning("--mouse-mode=relative is experimental outside Windows")
 
 
 def set_signalhandlers(args):
