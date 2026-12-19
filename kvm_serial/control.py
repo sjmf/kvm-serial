@@ -160,7 +160,7 @@ def parse_args():
         "--mouse-mode",
         help="How mouse motion is sent with --mouse (default auto: relative on Windows, "
         "where absolute positions jitter while local input is blocked; absolute "
-        "elsewhere). Relative mode outside Windows is experimental.",
+        "elsewhere). Relative mode is only supported on Windows.",
         default="auto",
         type=str,
         choices=list(MOUSE_MODES),
@@ -194,7 +194,16 @@ def parse_args():
     vids_group.add_argument("--windowed", "-w", action="store_true", help=argparse.SUPPRESS)
     vids_group.add_argument("--camindex", "-c", action="store", type=int, help=argparse.SUPPRESS)
 
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    # Relative motion is measured against the local cursor, which only works
+    # with Windows' low-level hook. On macOS, pynput's cursor position stops
+    # updating while events are suppressed, so every delta is the distance
+    # moved since the start, and the oversized reports flood the serial link.
+    if args.mouse_mode == "relative" and platform.system() != "Windows":
+        parser.error("--mouse-mode relative is only supported on Windows")
+
+    return args
 
 
 def log_warnings(args):
@@ -207,8 +216,6 @@ def log_warnings(args):
         logging.warning("Consider using --mode='pynput' with --mouse (-e)")
     if args.mouse_mode != "auto" and not args.mouse:
         logging.warning("--mouse-mode has no effect without --mouse (-e)")
-    if args.mouse and args.mouse_mode == "relative" and platform.system() != "Windows":
-        logging.warning("--mouse-mode=relative is experimental outside Windows")
 
 
 def set_signalhandlers(args):
