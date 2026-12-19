@@ -20,8 +20,9 @@ class MouseListener(InputHandler):
         # reports are where the cursor *would* go: the stuck position plus one
         # event's motion. Absolute reports built from them jitter around that
         # point. Send relative motion there instead, measured against
-        # the cursor's current position. Other platforms keep absolute reports
-        # until they are tested with block=True; pass relative= to override.
+        # the cursor's current position. Relative mode only works on Windows:
+        # on macOS, pynput's Controller.position stops updating while events
+        # are suppressed, so deltas measured against it keep growing.
         if relative is None:
             relative = block and sys.platform == "win32"
         self.relative = relative
