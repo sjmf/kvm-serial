@@ -48,6 +48,15 @@ def _build_comm_cls(args):
         from kvm_serial.utils.ch9350 import CH9350Comm
 
         state = args.ch9350_state
+        # States 3 and 4 have no relative mouse frame: CH9350Comm resends the
+        # last absolute position and drops the motion, so the cursor would
+        # never move. Refuse to start rather than run without a mouse.
+        if args.mouse and state in (3, 4) and _mouse_is_relative(args):
+            logging.error(
+                f"--ch9350-state {state} has no relative mouse path, but --mouse "
+                "would send relative motion. Use --mouse-mode absolute."
+            )
+            sys.exit(2)
         return lambda port: CH9350Comm(port, state=state)
     from kvm_serial.utils.ch9329 import CH9329Comm
 
@@ -57,6 +66,13 @@ def _build_comm_cls(args):
 # --mouse-mode -> MouseListener(relative=...). None lets the listener choose:
 # relative when suppressing input on Windows, absolute elsewhere.
 MOUSE_MODES = {"auto": None, "absolute": False, "relative": True}
+
+
+def _mouse_is_relative(args):
+    """Whether --mouse will send relative motion. Mirrors MouseListener's
+    default for auto, since the headless listener always suppresses input."""
+    relative = MOUSE_MODES[args.mouse_mode]
+    return platform.system() == "Windows" if relative is None else relative
 
 
 def start_threads(args, serial_port):
