@@ -14,23 +14,66 @@ SYS_MODULES_PATCH = {
     "pynput.keyboard.Listener": MagicMock(),
 }
 
+# Not kvm_serial.backend.keyboard: conftest.py imports it before collection
+# so it stays in sys.modules, and removing it here would break later tests.
+TESTED_MODULES = [
+    "kvm_serial.control",
+    "kvm_serial.backend.mouse",
+]
+
+
+def _forget_modules():
+    """Remove the tested modules from sys.modules and detach them from their
+    parent packages. See docs/TESTING.md, Module Cleanup.
+
+    tests/backend/test_mouse.py imports kvm_serial.backend.mouse inside
+    patch.dict, which drops it from sys.modules on exit but leaves the
+    `mouse` attribute on kvm_serial.backend. Then `from kvm_serial.backend
+    import mouse` returns that stale module, while start_threads() imports
+    a fresh one, so patches never reach the code under test.
+
+    conftest.py avoids this for keyboard by importing it before collection.
+    That doesn't work for mouse: it imports pynput at module level, which
+    fails on a headless runner before any mocks exist, and mocking pynput
+    session-wide would bypass the backend tests' per-test mocks."""
+    for module in TESTED_MODULES:
+        if module in sys.modules:
+            del sys.modules[module]
+        parent_name, _, child = module.rpartition(".")
+        parent = sys.modules.get(parent_name)
+        if parent is not None and child in vars(parent):
+            delattr(parent, child)
+
 
 class TestControl:
 
     @pytest.fixture(autouse=True)
     def setup_backend_mocks(self):
-        """Patch backend modules using patch.object to avoid string-based
-        patch resolution failures when kvm_serial.backend is pre-loaded
-        in sys.modules (cross-group test pollution)."""
+        """Stub pynput, then replace KeyboardListener and MouseListener with
+        mocks, exposed as self.keyboard_listener_cls and self.mouse_listener_cls.
+
+        The listeners are patched with patch.object on the imported modules
+        rather than with string targets: before Python 3.12, patch("pkg.mod.X")
+        finds pkg.mod through the parent package's attribute, which can be a
+        stale module (see _forget_modules). CI runs on 3.10.
+
+        _forget_modules() runs before the imports as well as after the test,
+        because the stale attribute comes from other test files, not from an
+        earlier TestControl test. Clearing it first makes the imports below
+        build the same module objects that start_threads() will import."""
+        _forget_modules()
         with patch.dict(sys.modules, SYS_MODULES_PATCH):
             from kvm_serial.backend import keyboard as kb_mod
             from kvm_serial.backend import mouse as mouse_mod
 
             with (
-                patch.object(kb_mod, "KeyboardListener"),
-                patch.object(mouse_mod, "MouseListener"),
+                patch.object(kb_mod, "KeyboardListener") as keyboard_listener_cls,
+                patch.object(mouse_mod, "MouseListener") as mouse_listener_cls,
             ):
+                self.keyboard_listener_cls = keyboard_listener_cls
+                self.mouse_listener_cls = mouse_listener_cls
                 yield
+        _forget_modules()
 
     @patch("sys.argv", ["control.py", "/dev/ttyUSB0"])
     def test_parse_args_default_values(self):
