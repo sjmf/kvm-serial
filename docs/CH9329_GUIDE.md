@@ -169,7 +169,7 @@ See [MODES.md](MODES.md) for a full comparison of capture modes and their trade-
 
 - CH9329 uses a 12-bit absolute coordinate space (0–4095 × 0–4095).
 - kvm-serial maps screen/scene coordinates to this range automatically in the GUI.
-- In headless mode, absolute mouse is sent when `--mouse` is active.
+- In headless mode with `--mouse`, absolute positions are sent by default, except on Windows, where relative motion is sent. Override with `--mouse-mode absolute` or `--mouse-mode relative`.
 
 ---
 
