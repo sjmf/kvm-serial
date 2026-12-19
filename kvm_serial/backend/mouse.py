@@ -97,8 +97,10 @@ class MouseListener(InputHandler):
     def _centre_cursor(self):
         """
         Park the local cursor in the middle of the screen before the hook
-        starts swallowing events. Windows clamps the hook's coordinates to the
-        screen, so a cursor held at an edge would report no motion towards it.
+        starts swallowing events, so it stays somewhere predictable while
+        input is blocked. Motion doesn't depend on where it is parked: the
+        hook's coordinates aren't clamped to the screen, and each delta is
+        measured against the cursor's current position.
         """
         self._cursor.position = (self._x + self._width // 2, self._y + self._height // 2)
 

@@ -342,10 +342,8 @@ class TestMouseSuppressed:
     def test_start_centres_cursor_in_relative_mode(
         self, mock_serial, sys_modules_patch, _datacomm_manager
     ):
-        """
-        Windows clamps the hook's coordinates to the screen, so a cursor held
-        at an edge would report no motion towards that edge.
-        """
+        """Relative mode parks the cursor at the screen centre on start;
+        absolute mode leaves it where it is."""
         with patch.dict("sys.modules", sys_modules_patch):
             from kvm_serial.backend.mouse import MouseListener
 
