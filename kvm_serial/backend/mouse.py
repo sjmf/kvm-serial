@@ -19,7 +19,7 @@ class MouseListener(InputHandler):
         # event, so the local cursor never moves. The coordinates the hook
         # reports are where the cursor *would* go: the stuck position plus one
         # event's motion. Absolute reports built from them jitter around that
-        # point (#45). Send relative motion there instead, measured against
+        # point. Send relative motion there instead, measured against
         # the cursor's current position. Other platforms keep absolute reports
         # until they are tested with block=True; pass relative= to override.
         if relative is None:

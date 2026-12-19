@@ -49,7 +49,7 @@ class MouseOp(BaseOp):
         """
         Send a relative movement, split into reports that fit the signed 8-bit
         deltas of the relative mouse frame (-127..+127). Used by the headless
-        listener when the local cursor is held still (#45).
+        listener when the local cursor is held still.
         """
         logging.debug(f"Mouse moved by ({dx}, {dy}) buttons={self._buttons:#x}")
         while dx or dy:
