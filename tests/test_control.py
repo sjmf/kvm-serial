@@ -147,7 +147,7 @@ class TestControl:
         # (mouse_mode, expected relative=)
         cases = [("auto", None), ("absolute", False), ("relative", True)]
         for mouse_mode, expected in cases:
-            argv = ["control.py", "/dev/ttyUSB0", "--mouse", "-n", "--mouse-mode", mouse_mode]
+            argv = ["control.py", "/dev/ttyUSB0", "--mouse", "--mouse-mode", mouse_mode]
             with patch("sys.argv", argv), patch("platform.system", return_value="Windows"):
                 args = parse_args()
             self.mouse_listener_cls.reset_mock()
@@ -193,6 +193,27 @@ class TestControl:
                     parse_args()
         with patch("sys.argv", argv), patch("platform.system", return_value="Windows"):
             assert parse_args().mouse_mode == "relative"
+
+    def test_mouse_without_keyboard_refused_on_windows(self):
+        """--mouse -n leaves no way to exit on Windows; refuse it there only."""
+        from kvm_serial.control import parse_args
+
+        # (extra argv, platform.system(), refuses)
+        cases = [
+            (["--mouse", "-n"], "Windows", True),
+            (["--mouse", "-n"], "Darwin", False),
+            (["--mouse", "-n"], "Linux", False),
+            (["--mouse"], "Windows", False),
+            (["-n"], "Windows", False),
+        ]
+        for extra, system, refuses in cases:
+            argv = ["control.py", "COM3", *extra]
+            with patch("sys.argv", argv), patch("platform.system", return_value=system):
+                if refuses:
+                    with pytest.raises(SystemExit):
+                        parse_args()
+                else:
+                    parse_args()
 
     @patch("sys.argv", ["control.py", "/dev/ttyUSB0", "-n"])
     def test_main_opens_port_with_write_timeout(self):

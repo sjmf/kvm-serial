@@ -223,6 +223,15 @@ def parse_args():
     if args.mouse_mode == "relative" and platform.system() != "Windows":
         parser.error("--mouse-mode relative is only supported on Windows")
 
+    # On Windows, --mouse blocks the local mouse and Ctrl+C doesn't reach the
+    # console (seen over Remote Desktop), so the keyboard listener's exit keys
+    # are the only way out. Without it the run can't be stopped.
+    if args.mouse and args.no_keyboard and platform.system() == "Windows":
+        parser.error(
+            "--mouse with --no-keyboard (-n) can't be exited on Windows: the "
+            "mouse is blocked and no exit keys are captured. Drop -n."
+        )
+
     return args
 
 
