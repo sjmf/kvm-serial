@@ -19,6 +19,10 @@ from serial import Serial
 
 logger = logging.getLogger(__name__)
 
+# Seconds a serial write may block before it fails. macOS disables an event
+# tap whose callback takes about a second, so fail before that.
+WRITE_TIMEOUT_S = 0.5
+
 # The single DataCommManager for this run; stop_threads() joins it.
 mgr = None
 
@@ -246,8 +250,11 @@ def main():
     set_signalhandlers(args)
     log_warnings(args)
 
-    # Make serial connection
-    serial_port = Serial(args.port, args.baud)
+    # Make serial connection. Input callbacks write to the port directly, so a
+    # write that never completes (a saturated or stalled link) would block the
+    # listener: macOS then drops its event tap and input silently stops. With
+    # a timeout the write raises and the run ends with an error instead.
+    serial_port = Serial(args.port, args.baud, write_timeout=WRITE_TIMEOUT_S)
 
     try:
         start_threads(args, serial_port)
