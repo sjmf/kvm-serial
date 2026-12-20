@@ -142,27 +142,61 @@ class TestKVMEventHandling(
         self.assertEqual(app.pos_x, 100)
         self.assertEqual(app.pos_y, 100)
 
+    def _make_wheel_event(self, dx=0, dy=0):
+        event = MagicMock(spec=QWheelEvent)
+        event.x.return_value = 300
+        event.y.return_value = 400
+        angle_delta = MagicMock()
+        angle_delta.x.return_value = dx
+        angle_delta.y.return_value = dy
+        event.angleDelta.return_value = angle_delta
+        return event
+
     def test_mouse_wheel_event_handling(self):
-        """Test mouse wheel scroll event processing."""
+        """One Qt wheel notch (120 angle units) becomes one HID scroll step."""
         app = self.create_kvm_app()
         mock_mouse_op = MagicMock()
         app.mouse_op = mock_mouse_op
 
-        # Create mock wheel event
-        mock_event = MagicMock(spec=QWheelEvent)
-        mock_event.x.return_value = 300
-        mock_event.y.return_value = 400
-        mock_angle_delta = MagicMock()
-        mock_angle_delta.x.return_value = 0
-        mock_angle_delta.y.return_value = 120  # Typical scroll delta
-        mock_event.angleDelta.return_value = mock_angle_delta
-
-        # Mock the super() call
         with patch("kvm_serial.kvm.QMainWindow.wheelEvent"):
-            app.wheelEvent(mock_event)
+            app.wheelEvent(self._make_wheel_event(dy=120))
 
-        # Verify scroll operation was called
-        mock_mouse_op.on_scroll.assert_called_once_with(300, 400, 0, 120)
+        mock_mouse_op.on_scroll.assert_called_once_with(300, 400, 0, 1)
+
+    def test_mouse_wheel_scales_multiple_notches(self):
+        app = self.create_kvm_app()
+        mock_mouse_op = MagicMock()
+        app.mouse_op = mock_mouse_op
+
+        with patch("kvm_serial.kvm.QMainWindow.wheelEvent"):
+            app.wheelEvent(self._make_wheel_event(dy=240))
+            app.wheelEvent(self._make_wheel_event(dy=-120))
+            app.wheelEvent(self._make_wheel_event(dx=120))
+
+        assert mock_mouse_op.on_scroll.call_args_list == [
+            call(300, 400, 0, 2),
+            call(300, 400, 0, -1),
+            call(300, 400, 1, 0),
+        ]
+
+    def test_mouse_wheel_accumulates_partial_deltas(self):
+        app = self.create_kvm_app()
+        mock_mouse_op = MagicMock()
+        app.mouse_op = mock_mouse_op
+
+        with patch("kvm_serial.kvm.QMainWindow.wheelEvent"):
+            app.wheelEvent(self._make_wheel_event(dy=60))
+            app.wheelEvent(self._make_wheel_event(dy=59))
+            mock_mouse_op.on_scroll.assert_not_called()
+
+            app.wheelEvent(self._make_wheel_event(dy=1))
+            mock_mouse_op.on_scroll.assert_called_once_with(300, 400, 0, 1)
+
+            mock_mouse_op.reset_mock()
+            app.wheelEvent(self._make_wheel_event(dy=-60))
+            mock_mouse_op.on_scroll.assert_not_called()
+            app.wheelEvent(self._make_wheel_event(dy=-60))
+            mock_mouse_op.on_scroll.assert_called_once_with(300, 400, 0, -1)
 
     def test_mouse_wheel_without_mouse_op(self):
         """Test wheel event handling when mouse operation is not available."""

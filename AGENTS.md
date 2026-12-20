@@ -87,7 +87,9 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 
 Video path: QTimer fires → `_request_video_frame()` → worker emits `frame_ready` → `_on_frame_ready()` converts BGR→RGB and renders to `QGraphicsScene`.
 
-Mouse coordinates are in scene space (native camera resolution), not window pixels. `_on_mouse_move()` guards against out-of-bounds before calling `MouseOp.on_move()`.
+Mouse coordinates are in scene space (native camera resolution), not window pixels. `_on_mouse_move()` guards against out-of-bounds before calling `MouseOp.on_move()`. `KVMQtGui.wheelEvent()` normalizes Qt `angleDelta` (120 units per notch) into signed whole-notch steps with per-axis remainder accumulation before calling `MouseOp.on_scroll()`.
+
+`QtOp._on_press()` maps printable text through the active layout first, falling back to the logical `event.key()` for Ctrl+letter/digit combos whose text arrives as a control character or is empty.
 
 ### Video capture (`kvm_serial/backend/video.py`)
 
