@@ -76,13 +76,23 @@ class VideoGraphicsView(QGraphicsView):
             widget = widget.parent()
         self.main_window = widget
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:
+    def _emit_mouse_press(self, event: QMouseEvent) -> None:
         # Ensure the view receives focus when clicked so focus events fire
         self.setFocus()
         # Convert to scene coordinates
         scene_pos = self.mapToScene(event.pos())
         self.mousePressed.emit(scene_pos.x(), scene_pos.y(), event.button(), True)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self._emit_mouse_press(event)
         return super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        # Qt reports the second press of a double-click as MouseButtonDblClick
+        # instead of calling mousePressEvent. Forward it as a press, otherwise
+        # the target only sees the first click.
+        self._emit_mouse_press(event)
+        return super().mouseDoubleClickEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         scene_pos = self.mapToScene(event.pos())
