@@ -92,6 +92,13 @@ def test_plain_letter_uses_text_without_extra_shift(op):
     assert last_scancode(op) == bytes([0x00, 0, 0x04, 0, 0, 0, 0, 0])
 
 
+def test_hash_en_gb_does_not_add_shift(op):
+    # Regression: Shift+0x32 is '~' on UK ISO, so '#' must stay unshifted.
+    op.parse_key(press(Qt.Key.Key_NumberSign, "#"))
+
+    assert last_scancode(op) == bytes([0x00, 0, 0x32, 0, 0, 0, 0, 0])
+
+
 def test_unmapped_key_is_ignored(op):
     op.parse_key(press(Qt.Key.Key_Control, ""))
     op.hid_serial_out.send_scancode.reset_mock()

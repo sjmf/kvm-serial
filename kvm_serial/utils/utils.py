@@ -85,6 +85,14 @@ def ascii_to_scancode(ascii_char, layout: str = "en_GB"):
     }
     shift_chars = {k: v for k, v in layout_map.items() if k not in non_shift_chars}
 
+    # On ISO layouts (en_GB base), '#' sits unshifted on scancode 0x32
+    # (Shift+0x32 is '~'). The category heuristic above would otherwise
+    # classify '#' as shift-required; en_US overrides '#' to 0x20, where
+    # it really is Shift+3, so leave that case alone.
+    if layout_map.get("#") == 0x32:
+        non_shift_chars["#"] = 0x32
+        shift_chars.pop("#", None)
+
     # Try non-shift characters first
     try:
         return build_scancode(non_shift_chars[ascii_char])
