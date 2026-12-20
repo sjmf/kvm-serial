@@ -409,6 +409,7 @@ class TestMouseMain:
         args.port = "/dev/ttyUSB0"
         args.baud = 115200
         args.block = True
+        args.verbose = False
         return args
 
     @patch("argparse.ArgumentParser.parse_args")
@@ -434,7 +435,22 @@ class TestMouseMain:
 
                 serial_instance = mock_serial_cls.return_value
 
+                # MouseOp needs the manager's comm, so the manager must exist
+                # before the listener is built.
+                from kvm_serial.backend.manager import DataCommManager
+                from kvm_serial.utils.ch9329 import CH9329Comm
+
+                managers = []
+                mock_listener_cls.side_effect = lambda *a, **k: (
+                    managers.append(DataCommManager.get()) or mock_listener_instance
+                )
+
                 mouse_mod.mouse_main()
+
+                assert isinstance(managers[0].comm, CH9329Comm)
+                assert managers[0].serial_port is serial_instance
+                # ...and it is reset afterwards.
+                assert DataCommManager._instance is None
 
                 # Check Serial and MouseListener were called with correct args
                 mock_serial_cls.assert_called_once_with("/dev/ttyUSB0", 115200)

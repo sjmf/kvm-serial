@@ -139,10 +139,17 @@ def mouse_main():
         help="Block mouse input from host OS",
         action="store_true",
     )
+    parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(message)s")
+
+    from kvm_serial.backend.manager import DataCommManager
+    from kvm_serial.utils.ch9329 import CH9329Comm
 
     try:
         se = Serial(args.port, args.baud)
+        # MouseOp sends through the manager's comm, so one must exist first.
+        DataCommManager(se, comm_cls=CH9329Comm)
         ml = MouseListener(se, block=args.block)
         ml.start()
         while ml.thread.is_alive():
@@ -150,6 +157,8 @@ def mouse_main():
     except KeyboardInterrupt:
         logging.info("Stopping mouse listener...")
         ml.stop()
+    finally:
+        DataCommManager.reset()
 
 
 if __name__ == "__main__":
