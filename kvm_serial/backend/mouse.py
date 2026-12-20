@@ -16,13 +16,16 @@ class MouseListener(InputHandler):
         self.op = MouseOp(serial)
 
         # On Windows, block=True makes pynput's low-level hook swallow every
-        # event, so the local cursor never moves. The coordinates the hook
-        # reports are where the cursor *would* go: the stuck position plus one
-        # event's motion. Absolute reports built from them jitter around that
-        # point. Send relative motion there instead, measured against
-        # the cursor's current position. Relative mode only works on Windows:
-        # on macOS, pynput's Controller.position stops updating while events
-        # are suppressed, so deltas measured against it keep growing.
+        # event, so the local cursor never moves. For a relative mouse, the
+        # coordinates the hook reports are where the cursor *would* go: the
+        # stuck position plus one event's motion. Absolute reports built from
+        # them jitter around that point. For an absolute device they are its
+        # pointer's position instead, and the hook can't tell the two apart.
+        # Relative mode reads Raw Input, which says which kind each device is,
+        # and the hook only swallows events. Relative mode only works on
+        # Windows: Raw Input is Windows-only, and on macOS pynput's
+        # Controller.position stops updating while events are suppressed, so
+        # motion can't be measured against the cursor there either.
         if relative is None:
             relative = block and sys.platform == "win32"
         self.relative = relative
@@ -31,9 +34,18 @@ class MouseListener(InputHandler):
         self.thread = Listener(
             on_move=self.on_move,
             on_click=self.on_click,
-            on_scroll=self.op.on_scroll,
+            on_scroll=self.on_scroll,
             suppress=block,  # Suppress mouse events reaching the OS
         )
+
+        # Motion, clicks and scrolling all come from Raw Input in relative
+        # mode, so every mouse report is sent from one thread. If it fails,
+        # stop the hook so the local mouse isn't left blocked.
+        self._raw = None
+        if self.relative:
+            from .rawinput import RawMouseReader
+
+            self._raw = RawMouseReader(self.op, on_error=self.thread.stop)
 
         self.pynput_button_mapping = {
             Button.unknown: MouseButton.RELEASE,
@@ -72,35 +84,39 @@ class MouseListener(InputHandler):
     def start(self):
         if self.relative:
             self._centre_cursor()
+            self._raw.start()
         self.thread.start()
 
     def stop(self):
         self.thread.stop()
-        self.thread.join()
+        # The hook isn't started if the Raw Input reader failed to start, and
+        # a thread that never started can't be joined.
+        if self.thread.ident is not None:
+            self.thread.join()
+        if self._raw is not None:
+            self._raw.stop()
 
     def on_move(self, x, y):
         if self.relative:
-            # Before the hook lets an event through, the cursor is still where
-            # it was, so this is the motion of this event alone. Reading the
-            # position on every event (not once at start) means an event that
-            # does reach the OS can't leave a lasting offset on the target.
-            cursor_x, cursor_y = self._cursor.position
-            return self.op.on_move_relative(x - cursor_x, y - cursor_y)
+            return  # Raw Input sends the motion
         return self.op.on_move(x, y, self._width, self._height)
 
     def on_click(self, x, y, button: Button, down):
+        if self.relative:
+            return  # Raw Input sends the click
         return self.op.on_click(x, y, self.pynput_button_mapping[button], down)
 
     def on_scroll(self, x, y, dx, dy):
+        if self.relative:
+            return  # Raw Input sends the scroll
         return self.op.on_scroll(x, y, dx, dy)
 
     def _centre_cursor(self):
         """
         Park the local cursor in the middle of the screen before the hook
         starts swallowing events, so it stays somewhere predictable while
-        input is blocked. Motion doesn't depend on where it is parked: the
-        hook's coordinates aren't clamped to the screen, and each delta is
-        measured against the cursor's current position.
+        input is blocked. Motion doesn't depend on where it is parked: it
+        comes from Raw Input, not the cursor's position.
         """
         self._cursor.position = (self._x + self._width // 2, self._y + self._height // 2)
 
