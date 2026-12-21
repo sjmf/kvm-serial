@@ -145,29 +145,29 @@ python -m kvm_serial.control
 # Run using `uv`
 uv run kvm-control
 
-# Run with mouse and video support; use a Mac OSX serial port:
+# Capture the mouse as well as the keyboard; use a macOS serial port:
 python -m kvm_serial.control -e /dev/cu.usbserial-A6023LNH
 
-# Run the script using keyboard 'tty' mode (no mouse, no video)
-python control.py --mode tty /dev/tty.usbserial0
+# Run the script using keyboard 'tty' mode (keyboard only)
+python -m kvm_serial.control --mode tty /dev/tty.usbserial0
 
 # Run using `pyusb` keyboard mode (which requires root):
-sudo python control.py --mode usb /dev/tty.usbserial0
+sudo python -m kvm_serial.control --mode usb /dev/tty.usbserial0
 
 # Increase logging using --verbose (or -v), and use COM1 serial port (Windows)
-python control.py --verbose COM1
+python -m kvm_serial.control --verbose COM1
 
 # Use CH9350L in state 3 (absolute mouse — recommended for desktop use)
-python control.py --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
 
 # Use CH9350L in state 2 (BIOS keyboard + relative mouse — for BIOS/UEFI use)
-python control.py --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
 
 # Use CH9350L in state 0 (full descriptor handshake)
-python control.py --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
 ```
 
-Use `python control.py --help` to view all available options. By default, the CH9329 protocol is used; pass `--ch9350` to switch to CH9350L protocol. See the [CH9329 User Guide](docs/CH9329_GUIDE.md) and [CH9350L User Guide](docs/CH9350L_GUIDE.md) for hardware-specific setup and usage.
+Use `python -m kvm_serial.control --help` to view all available options. By default, the CH9329 protocol is used; pass `--ch9350` to switch to CH9350L protocol. See the [CH9329 User Guide](docs/CH9329_GUIDE.md) and [CH9350L User Guide](docs/CH9350L_GUIDE.md) for hardware-specific setup and usage.
 
 Mouse capture is provided using the parameter `--mouse` (`-e`). Appropriate system permissions (Privacy and Security) may be required on macOS.
 
