@@ -1,6 +1,7 @@
 # GitHub Actions Workflows
 
-This directory contains CI/CD workflows for the KVM Serial project.
+The CI/CD workflows for the KVM Serial project enable testing of every change
+made by contributors and maintainers. They are documented here.
 
 ## Workflows
 
