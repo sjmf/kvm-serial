@@ -97,10 +97,12 @@ class MouseListener(InputHandler):
         thread sets `running`. Wait for that, then check the reader, so the
         local mouse isn't left blocked with nothing reading it. A reader
         failure after this point reaches the running hook through on_error.
+        The reader sets `error` before it calls on_error, and is still alive
+        while it does, so `error` is checked as well as is_alive().
         """
         while self.thread.is_alive() and not self.thread.running:
             time.sleep(0.001)
-        if not self._raw.is_alive():
+        if self._raw.error is not None or not self._raw.is_alive():
             self.thread.stop()
             raise RuntimeError(f"Mouse input stopped: {self._raw.error}")
 

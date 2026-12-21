@@ -302,6 +302,7 @@ class TestMouseSuppressed:
 
             calls = MagicMock()
             listener._raw = calls.raw
+            listener._raw.error = None
             listener.thread = calls.hook
             listener.start()
             listener.stop()
@@ -370,13 +371,34 @@ class TestMouseSuppressed:
             from kvm_serial.backend.mouse import MouseListener
 
             listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
-            listener._raw = MagicMock()
+            listener._raw = MagicMock(error=None)
             listener._raw.is_alive.return_value = True
             listener.thread = MagicMock()
 
             listener.start()
 
             listener.thread.stop.assert_not_called()
+
+    def test_hook_stopped_if_reader_failing_but_still_alive(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        The reader calls on_error before its thread ends. If that happened
+        before the hook was running, the reader can still be alive when
+        start() checks it, so start() goes by its error.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock(error=OSError("write failed"))
+            listener._raw.is_alive.return_value = True
+            listener.thread = MagicMock()
+
+            with pytest.raises(RuntimeError, match="write failed"):
+                listener.start()
+
+            listener.thread.stop.assert_called_once_with()
 
     @pytest.mark.windows
     def test_relative_mode_starts_and_stops_raw_input(
@@ -430,7 +452,7 @@ class TestMouseSuppressed:
                     MouseListener, mock_serial, relative=relative, cursor=(5, 5)
                 )
                 listener.thread = MagicMock()
-                listener._raw = MagicMock() if relative else None
+                listener._raw = MagicMock(error=None) if relative else None
                 listener.start()
                 assert listener._cursor.position == expected, relative
 
