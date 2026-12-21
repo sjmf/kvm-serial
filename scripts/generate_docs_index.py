@@ -23,12 +23,6 @@ def generate_index() -> None:
     content = content.replace("(LICENSE.md)", f"({URL}/blob/main/LICENSE.md)")
     content = content.replace("(CONTRIBUTING.md)", f"({URL}/blob/main/CONTRIBUTING.md)")
 
-    # Asset URLs need to be absolute for docs site
-    content = content.replace(
-        'src="kvm_serial/assets/icon.png"',
-        'src="https://raw.githubusercontent.com/sjmf/kvm-serial/main/kvm_serial/assets/icon.png"',
-    )
-
     DOCS_INDEX.write_text(content, encoding="utf-8")
 
 
