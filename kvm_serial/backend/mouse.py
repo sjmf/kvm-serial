@@ -79,7 +79,9 @@ class MouseListener(InputHandler):
             self._height = value
 
     def run(self):
-        self.thread.start()
+        # Through start(), so relative mode starts the Raw Input reader before
+        # the hook blocks the local mouse.
+        self.start()
         self.thread.join()
 
     def start(self):

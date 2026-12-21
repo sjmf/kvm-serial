@@ -366,6 +366,27 @@ class TestMouseSuppressed:
             assert running.call_count == 2
             listener.thread.stop.assert_called_once_with()
 
+    def test_run_starts_reader_before_hook(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        """run() goes through start(), so relative mode doesn't block the local
+        mouse without the Raw Input reader."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            calls = MagicMock()
+            listener._raw = calls.raw
+            listener._raw.error = None
+            listener.thread = calls.hook
+
+            listener.run()
+
+            lifecycle = ("start", "join")
+            assert [c[0] for c in calls.method_calls if c[0].endswith(lifecycle)] == [
+                "raw.start",
+                "hook.start",
+                "hook.join",
+            ]
+
     def test_hook_kept_while_reader_runs(self, mock_serial, sys_modules_patch, _datacomm_manager):
         with patch.dict("sys.modules", sys_modules_patch):
             from kvm_serial.backend.mouse import MouseListener
