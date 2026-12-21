@@ -337,6 +337,28 @@ class TestMouseSuppressed:
             listener.thread.join.assert_not_called()
             listener._raw.stop.assert_called_once_with()
 
+    @pytest.mark.windows
+    def test_relative_mode_starts_and_stops_raw_input(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """On Windows, relative mode really registers for Raw Input when it
+        starts, and stop() ends the reader's thread."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = MouseListener(mock_serial, relative=True)
+            listener.start()
+            try:
+                assert listener._raw.error is None
+                assert listener._raw._thread_id is not None
+                assert listener._raw.is_alive()
+                listener.thread.start.assert_called_once_with()
+            finally:
+                listener.stop()
+
+            assert not listener._raw.is_alive()
+            assert listener._raw.error is None
+
     def test_default_mode_by_platform(self, mock_serial, sys_modules_patch, _datacomm_manager):
         """Relative mode is the default only when blocking on Windows."""
         with patch.dict("sys.modules", sys_modules_patch):

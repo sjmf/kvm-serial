@@ -150,3 +150,55 @@ class TestRawMouseReader:
 
         assert reader._thread_id is None
         assert not reader.is_alive()
+
+
+@pytest.mark.windows
+class TestRawMouseReaderOnWindows:
+    """The reader against real Raw Input."""
+
+    def test_injected_motion_reaches_op(self):
+        """
+        A mouse move injected with SendInput arrives as Raw Input and is sent
+        as relative motion. It moves the local cursor by a few pixels.
+        """
+        import ctypes
+        import threading
+        from ctypes import wintypes as wt
+
+        # https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-mouseinput
+        class MOUSEINPUT(ctypes.Structure):
+            _fields_ = [
+                ("dx", wt.LONG),
+                ("dy", wt.LONG),
+                ("mouseData", wt.DWORD),
+                ("dwFlags", wt.DWORD),
+                ("time", wt.DWORD),
+                ("dwExtraInfo", ctypes.c_void_p),
+            ]
+
+        # https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-input
+        # MOUSEINPUT is the largest member of the union, so it alone sets the size.
+        class INPUT(ctypes.Structure):
+            _fields_ = [("type", wt.DWORD), ("mi", MOUSEINPUT)]
+
+        INPUT_MOUSE, MOUSEEVENTF_MOVE = 0, 0x0001
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+        user32.SendInput.restype = wt.UINT
+
+        moved = threading.Event()
+        op = MagicMock()
+        op.on_move_relative.side_effect = lambda dx, dy: moved.set()
+        reader = RawMouseReader(op)
+        reader.start()
+        try:
+            event = INPUT(INPUT_MOUSE, MOUSEINPUT(5, 0, 0, MOUSEEVENTF_MOVE, 0, None))
+            sent = user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(event))
+            assert sent == 1, ctypes.WinError(ctypes.get_last_error())
+            assert moved.wait(timeout=2.0)
+        finally:
+            reader.stop()
+
+        assert reader.error is None
+        assert not reader.is_alive()
+        assert ((5, 0),) in op.on_move_relative.call_args_list

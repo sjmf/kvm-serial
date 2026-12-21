@@ -75,3 +75,36 @@ jobs:
           fail_ci_if_error: true
           flags: unittests
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  # Only the tests marked `windows`, which call real Win32 APIs (Raw Input).
+  # Everything else runs on Linux above; Codecov merges the two reports.
+  # Paths are listed so files that import Unix-only modules aren't collected.
+  test-windows:
+    name: Run Windows tests and collect coverage
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install test dependencies
+        run: pip install pytest pytest-cov pytest-timeout
+
+      - name: Install project dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Windows tests
+        run: >
+          pytest tests/backend/test_rawinput.py tests/backend/test_mouse.py
+          -m windows --cov --cov-branch --cov-report=xml --junitxml=./junit.xml
+
+      - name: Upload results to Codecov
+        if: ${{ !cancelled() && !inputs.skip-coverage }}
+        uses: codecov/codecov-action@v5
+        with:
+          env_vars: OS,PYTHON
+          fail_ci_if_error: true
+          flags: unittests
+          token: ${{ secrets.CODECOV_TOKEN }}
