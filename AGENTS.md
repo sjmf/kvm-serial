@@ -70,11 +70,12 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 
 | Mode | Class | Notes |
 |------|-------|-------|
-| `curses` | `CursesOp` | Default for headless; partial modifier support |
-| `pynput` | `PynputOp` | Default when mouse/video enabled; needs Input Monitoring on macOS |
+| `curses` | `CursesOp` | Headless default on Linux/macOS, with or without `--mouse`; partial modifier support |
+| `pynput` | `PynputOp` | Headless default on Windows; `--mouse` only warns to use it; needs Input Monitoring on macOS |
 | `tty` | `TtyOp` | No modifiers, supports paste |
 | `usb` | `PyUSBOp` | Full modifier capture, requires root |
 | Qt | `QtOp` | Used by the GUI only |
+| `none` | - | Captures no keyboard input (like `--no-keyboard`) |
 
 ### GUI application (`kvm_serial/kvm.py`)
 
@@ -86,7 +87,7 @@ All backends extend `BaseOp` (abstract) and implement `run()`. `KeyboardListener
 - `__init_devices()` is deferred via `QTimer.singleShot(0, ...)` to not block the event loop. It enumerates devices, resolves the settings path, then schedules `_load_settings()`
 - Update check (#55): `kvm_serial/utils/updates.py` holds everything that doesn't need Qt (fetching the latest GitHub release with `urllib` + `truststore` in a daemon thread, choosing the download for this install, and the notice text). `kvm.py` only relays results through `UpdateCheckSignals` and owns the first-launch prompt, the menu items and the notice. The choice is saved to `[Updates] check_on_startup`. Keep new update logic in `updates.py`, not `kvm.py`.
 
-Video path: `_set_camera()` → `QCamera.load()` and `wait_for_loaded()` → viewfinder settings for the chosen resolution → `start()`; frames then render straight into `video_item` in the `QGraphicsScene`.
+Video path: `_set_camera()` → `QCamera.load()` and `wait_for_loaded()` → viewfinder settings for the chosen resolution, with a pixel format `QGraphicsVideoItem` can draw from `_pick_viewfinder_settings()` → `start()`; frames then render straight into `video_item` in the `QGraphicsScene`.
 
 Mouse coordinates are in scene space (native camera resolution), not window pixels. `_on_mouse_move()` guards against out-of-bounds before calling `MouseOp.on_move()`.
 
@@ -96,7 +97,7 @@ Mouse coordinates are in scene space (native camera resolution), not window pixe
 
 ```text
 QCamera -> Qt's GStreamer media plugin
-        -> GStreamer camerabin          (gstreamer1.0-plugins-bad; -extra on Ubuntu 26.04)
+        -> GStreamer camerabin          (gstreamer1.0-plugins-bad, or gstreamer1.0-plugins-extra from Ubuntu 26.04)
         -> wrappercamerabinsrc -> v4l2src  (gstreamer1.0-plugins-good)
         -> V4L2 kernel API (/dev/videoN)
 ```
@@ -110,6 +111,21 @@ QCamera -> Qt's GStreamer media plugin
 ### Keyboard layouts (`kvm_serial/utils/keyboard_layouts.py`)
 
 Layout files map ASCII characters to USB HID scancodes. `en_GB`, `en_US`, and `pl_PL` are supported. The GUI auto-detects from `QLocale` on first run.
+
+## Documentation
+
+The docs site is built with MkDocs (`mkdocs.yml`, deployed by `.github/workflows/docs.yml`). `scripts/generate_docs_index.py` generates `docs/index.md`, `docs/CONTRIBUTING.md` and `docs/workflows.md` from `README.md`, `CONTRIBUTING.md` and `.github/workflows/README.md`. They are gitignored: edit the sources, not the copies.
+
+Python-Markdown is stricter than GitHub, and both still pass the linter:
+
+- Indent nested list items, and code fences or tables inside list items, by 4 spaces per level. 2 or 3 spaces render flattened or break out of the list.
+- Leave a blank line between a paragraph and a list that follows it, or the list renders as plain text.
+- Heading anchors differ: GitHub turns ` — ` into `--`, MkDocs into `-`. Link to such headings through an explicit `<a id="..."></a>`.
+
+```bash
+uvx --from pymarkdownlnt==0.9.37 pymarkdown --config .pymarkdown.json scan --recurse --respect-gitignore .   # CI lint
+python scripts/generate_docs_index.py && uvx --with mkdocs-material mkdocs build --strict -d /tmp/site
+```
 
 ## Testing
 
