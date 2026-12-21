@@ -232,23 +232,23 @@ class TestRawMouseReaderStartTimeout:
         If setup takes longer than start() waits, start() raises, and the
         thread then stops instead of reading input nobody will stop.
         """
-        import threading
+        import time
 
         with patch("sys.platform", "win32"):
             reader = RawMouseReader(MagicMock())
         reader.START_TIMEOUT = 0.05
-        start_gave_up = threading.Event()
         published = []
 
         def slow_setup():
-            start_gave_up.wait(timeout=2.0)
+            # Finish setting up only once start() has given up, while it waits
+            # for the thread to end.
+            while not reader._cancelled:
+                time.sleep(0.001)
             published.append(reader._publish_thread_id(42))
 
         with patch.object(reader, "_run", side_effect=slow_setup):
             with pytest.raises(RuntimeError, match="timed out"):
                 reader.start()
-            start_gave_up.set()
-            reader.join(timeout=2.0)
 
         assert published == [False]
         assert reader._thread_id is None
