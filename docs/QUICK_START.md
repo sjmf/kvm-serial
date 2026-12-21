@@ -159,7 +159,7 @@ python -m kvm_serial.control COM3
 python -m kvm_serial.control --help
 ```
 
-The default keyboard capture mode is `curses` (keyboard-only) or `pynput` (when mouse is enabled). See [MODES.md](MODES.md) for a full comparison if you need to change this.
+The default keyboard capture mode is `curses` on Linux and macOS and `pynput` on Windows, whether or not `--mouse` is given. See [MODES.md](MODES.md) for a full comparison if you need to change this.
 
 ---
 
