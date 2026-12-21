@@ -217,7 +217,7 @@ target machine. If input does not work after a few seconds, see
 
 ## Headless / CLI Usage
 
-Use `kvm_serial.control` with the `--ch9350` flag:
+Use `kvm_serial.control` with the `--ch9350` flag. `--ch9350-state` selects the working state, and defaults to state 2 when omitted:
 
 ```bash
 # CH9350L in state 3 (absolute mouse — recommended for desktop use)
@@ -226,8 +226,8 @@ python -m kvm_serial.control --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
 # CH9350L in state 2 (relative mouse — for BIOS/UEFI use)
 python -m kvm_serial.control --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
 
-# CH9350L in default state (0/1 — descriptor handshake, relative mouse only)
-python -m kvm_serial.control --ch9350 /dev/cu.usbserial-XXXX
+# CH9350L in state 0/1 (descriptor handshake, relative mouse only)
+python -m kvm_serial.control --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
 
 # With mouse capture
 python -m kvm_serial.control --ch9350 --ch9350-state 3 --mouse /dev/cu.usbserial-XXXX
