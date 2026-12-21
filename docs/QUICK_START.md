@@ -128,7 +128,7 @@ Settings are saved to `kvm_settings.ini` in your per-user config directory:
 | Windows | `%LOCALAPPDATA%\kvm-serial\` |
 
 Your answer to the first-launch "Check for updates?" prompt is saved to the same file, in its own
-`[Updates]` section, as soon as you choose. See [Checking for updates](https://github.com/sjmf/kvm-serial#checking-for-updates).
+`[Updates]` section, as soon as you choose. See [Checking for updates](UPDATES.md).
 
 To use a different file, set `KVM_SERIAL_CONFIG` to its path. Versions before 1.6.0 saved
 `.kvm_settings.ini` in the directory the app was started from, and it isn't read any more.
