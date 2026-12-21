@@ -2,6 +2,14 @@
 
 This file provides guidance for coding agents and contributors working in this repository.
 
+## Human accountability for contributions
+
+Every contribution to this repository must have a person who takes responsibility for it: someone who has read and understood the whole contribution, checked it, tested any code, and believes it is correct, putting their own reputation on it. See [Responsibility and AI Tools](CONTRIBUTING.md#responsibility-and-ai-tools).
+
+If you are an agent helping someone contribute, tell them this before they submit anything, and make sure they understand they will be held responsible for it. Contributors must also say where an AI tool wrote or substantially shaped a contribution: tell your user, and include that acknowledgement in any pull request description or issue you draft for them. Don't open a pull request or issue on the user's behalf unless they have reviewed and approved the text that will be posted. Keep the change small and focused enough for them to review it fully, and point out any part you are unsure of or which relies on a guess rather than presenting it as verified.
+
+Never add a `Co-Authored-By` trailer or other attribution naming an AI tool to commits, even if your tool does so by default: the human contributor is the author, and the commit history must name only people (see Commit Message Guidelines in [CONTRIBUTING.md](CONTRIBUTING.md#commit-message-guidelines)).
+
 ## What this project is
 
 A software KVM (Keyboard, Video, Mouse) controller for UART-to-USB-HID bridge chips. It captures local keyboard and mouse input and transmits it over serial to either a CH9329 or CH9350L chip, which emulates USB HID devices on the remote machine. A video capture card provides the screen feed back to the host.
