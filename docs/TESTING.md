@@ -275,7 +275,7 @@ patch("kvm_serial.kvm.KVMQtGui._internal_helper")
 
 ```python
 patch("serial.Serial")   # external library — pre-mocked by conftest, patched before kvm.py imports it
-patch("cv2.cvtColor")    # external library attribute used by the application
+patch("serial.tools.list_ports.comports")  # external library attribute used by the application
 ```
 
 Mock external dependencies, not internal code (except when deliberately isolating units). Note that for names imported into a module via `from x import y`, you must patch them at the application's import point rather than the library — see [Hardware Abstraction Mocking](#2-hardware-abstraction-mocking) for detail.
@@ -308,7 +308,7 @@ self.assertIn(9600, app.baud_rates)
 
 # For booleans
 self.assertFalse(app.keyboard_var)
-self.assertTrue(hasattr(app, "video_worker"))
+self.assertTrue(hasattr(app, "video_item"))
 
 # For None
 self.assertIsNone(app.serial_port)
@@ -322,7 +322,7 @@ After creating the app, verify default values:
 def test_default_values(self):
     app = self.create_kvm_app()
     
-    self.assertEqual(app.target_fps, 30)
+    self.assertIsNone(app.qcamera)
     self.assertFalse(app.keyboard_var)
     self.assertEqual(app.video_var, -1)
 ```
@@ -400,7 +400,7 @@ By placing this in the root `tests/conftest.py`, the mocks apply to all test gro
 
 ### Categories
 
-Tests are organised by feature area:
+GUI tests in `tests/kvm/` are organised by feature area:
 
 1. **Initialization & Configuration** (`test_kvm_init.py`)
     - Window setup, menu creation, device discovery

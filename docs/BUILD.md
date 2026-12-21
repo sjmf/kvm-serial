@@ -95,7 +95,7 @@ The build is configured in `kvm-gui.spec`:
     - macOS: onedir mode (required for PyInstaller 7.0+)
     - Windows/Linux: onefile mode for simpler distribution
 - **Icons**: Platform-specific icons from `assets/` directory
-- **Hidden imports**: Explicitly includes PyQt5, OpenCV, serial, pynput
+- **Hidden imports**: Explicitly includes PyQt5 (with QtMultimedia), serial, pynput, screeninfo, toml, truststore and the `kvm_serial` modules
 - **Excludes**: Removes tkinter, matplotlib, scipy, pandas to reduce size
 - **Console**: Disabled (GUI application)
 - **macOS**:
@@ -147,8 +147,7 @@ If the macOS app hangs when requesting camera access:
 
 The one-file executable will be 150-300MB due to:
 
-- PyQt5 (GUI framework)
-- OpenCV (video capture)
+- PyQt5 (GUI framework, and QtMultimedia for video capture)
 - Python runtime
 
 This is normal for PyInstaller builds with these dependencies.
