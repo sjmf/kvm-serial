@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, PropertyMock
 from collections import namedtuple
 from tests._utilities import MockSerial, mock_serial
 
@@ -305,7 +305,8 @@ class TestMouseSuppressed:
             listener.thread = calls.hook
             listener.start()
             listener.stop()
-            assert [c[0] for c in calls.method_calls] == [
+            lifecycle = ("start", "stop", "join")
+            assert [c[0] for c in calls.method_calls if c[0].endswith(lifecycle)] == [
                 "raw.start",
                 "hook.start",
                 "hook.stop",
@@ -336,6 +337,46 @@ class TestMouseSuppressed:
             listener.thread.start.assert_not_called()
             listener.thread.join.assert_not_called()
             listener._raw.stop.assert_called_once_with()
+
+    def test_hook_stopped_if_reader_died_before_it_ran(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        If the reader fails before the hook's thread is running, its on_error
+        stop() is ignored by pynput. start() waits for the hook to run, then
+        stops it and raises, so the local mouse isn't left blocked.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock()
+            listener._raw.is_alive.return_value = False
+            listener._raw.error = OSError("write failed")
+            listener.thread = MagicMock()
+            listener.thread.is_alive.return_value = True
+            # The hook's thread has started but isn't running on the first check.
+            running = PropertyMock(side_effect=[False, True])
+            type(listener.thread).running = running
+
+            with pytest.raises(RuntimeError, match="write failed"):
+                listener.start()
+
+            assert running.call_count == 2
+            listener.thread.stop.assert_called_once_with()
+
+    def test_hook_kept_while_reader_runs(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock()
+            listener._raw.is_alive.return_value = True
+            listener.thread = MagicMock()
+
+            listener.start()
+
+            listener.thread.stop.assert_not_called()
 
     @pytest.mark.windows
     def test_relative_mode_starts_and_stops_raw_input(

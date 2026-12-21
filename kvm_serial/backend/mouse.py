@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import logging
 import sys
+import time
 from pynput.mouse import Button, Controller, Listener
 from serial import Serial
 from screeninfo import get_monitors
@@ -86,6 +87,22 @@ class MouseListener(InputHandler):
             self._centre_cursor()
             self._raw.start()
         self.thread.start()
+        if self._raw is not None:
+            self._stop_hook_if_reader_died()
+
+    def _stop_hook_if_reader_died(self):
+        """
+        If the reader failed before the hook was running, its on_error call to
+        the hook's stop() did nothing: pynput ignores stop() until the hook's
+        thread sets `running`. Wait for that, then check the reader, so the
+        local mouse isn't left blocked with nothing reading it. A reader
+        failure after this point reaches the running hook through on_error.
+        """
+        while self.thread.is_alive() and not self.thread.running:
+            time.sleep(0.001)
+        if not self._raw.is_alive():
+            self.thread.stop()
+            raise RuntimeError(f"Mouse input stopped: {self._raw.error}")
 
     def stop(self):
         self.thread.stop()
