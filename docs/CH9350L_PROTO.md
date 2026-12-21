@@ -168,6 +168,8 @@ Produced by a real keyboard whose descriptor contains no Report ID item.
 | 6 | Right Alt |
 | 7 | Right GUI / Win |
 
+<a id="mouse-frames"></a>
+
 ### Mouse — CMD `0x83` / `0x88`
 
 Three variants observed, distinguished by LEN and SER. The LEN=`0x08` form is not in the datasheet; see [§Divergences](#divergences-from-the-datasheet).
@@ -349,7 +351,7 @@ To get `STATUS` back to `0x07` (i.e. devices re-enumerated on the target host), 
 
 State 0 (`0x88`) is the unpaired form; state 1 (`0x83`) is the paired form. The CMD byte switches; the frame payload is identical. Heartbeats run at ~1 s cadence in both states. **Transition trigger:** the UC's `0x12` keep-alive must reflect every PID the LC announced via `0x81` in its `P1`/`P2` fields — receiving any single `0x12` is *not* sufficient. See [§Divergences](#divergences-from-the-datasheet) for how this differs from the datasheet's wording.
 
-> **Capability note: state 0/1 supports relative mouse only.** Although datasheet §4.3 documents the LEN=`0x0A` absolute-mouse frame as a valid state-0/1 LC→UC frame, the UC's frame-forwarding firmware silently drops it. Verified against multiple descriptor variants and against a real CH9329 chip as the LC USB-host source. For absolute cursor positioning, use state 3 or 4. See [§Mouse — CMD `0x83` / `0x88`](#mouse--cmd-0x83--0x88) and [§Divergences](#divergences-from-the-datasheet).
+> **Capability note: state 0/1 supports relative mouse only.** Although datasheet §4.3 documents the LEN=`0x0A` absolute-mouse frame as a valid state-0/1 LC→UC frame, the UC's frame-forwarding firmware silently drops it. Verified against multiple descriptor variants and against a real CH9329 chip as the LC USB-host source. For absolute cursor positioning, use state 3 or 4. See [§Mouse — CMD `0x83` / `0x88`](#mouse-frames) and [§Divergences](#divergences-from-the-datasheet).
 
 ---
 
