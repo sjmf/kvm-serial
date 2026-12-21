@@ -30,6 +30,7 @@ nav:
   - CH9350L User Guide: CH9350L_GUIDE.md
   - Keyboard Modes: MODES.md
   - Building: BUILD.md
+  - Video Subsystem: VIDEO.md
   - Testing: TESTING.md
   - CI/CD Workflows: workflows.md
   - Contributing: CONTRIBUTING.md

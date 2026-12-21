@@ -16,9 +16,9 @@ Video capture is implemented with QtMultimedia end-to-end:
 Relevant code:
 
 - backend enumeration and capability model:
-  [kvm_serial/backend/video.py](../kvm_serial/backend/video.py)
+  [kvm_serial/backend/video.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/backend/video.py)
 - GUI camera lifecycle and rendering:
-  [kvm_serial/kvm.py](../kvm_serial/kvm.py)
+  [kvm_serial/kvm.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/kvm.py)
 
 ## Architecture
 
@@ -39,7 +39,7 @@ kvm_serial/kvm.py
 
 ## Data Model
 
-`CameraProperties` in [kvm_serial/backend/video.py](../kvm_serial/backend/video.py)
+`CameraProperties` in [kvm_serial/backend/video.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/backend/video.py)
 stores what the GUI needs to drive menus and opening:
 
 | Field | Type | Source / Meaning |
@@ -74,7 +74,7 @@ change that ends loading.
 
 ## GUI Lifecycle
 
-In [kvm_serial/kvm.py](../kvm_serial/kvm.py):
+In [kvm_serial/kvm.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/kvm.py):
 
 - `__init_video()` creates:
     - `QGraphicsScene`
@@ -102,7 +102,7 @@ at the correct resolution in a single `_set_camera(...)` call.
 ## Opening and Switching Cameras
 
 `_set_camera(camera, width=None, height=None)` in
-[kvm_serial/kvm.py](../kvm_serial/kvm.py):
+[kvm_serial/kvm.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/kvm.py):
 
 1. stops/unloads any previously active `self.qcamera`
 2. creates a new `QCamera(camera.info)`
@@ -148,7 +148,7 @@ falls back to `video_view.grab()`.
 
 QtMultimedia requires system runtime libraries/plugins on Linux.
 If they are missing, importing `PyQt5.QtMultimedia` will fail in
-[kvm_serial/backend/video.py](../kvm_serial/backend/video.py).
+[kvm_serial/backend/video.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/backend/video.py).
 
 Camera capture also needs GStreamer's `camerabin` element
 (`gstreamer1.0-plugins-bad`) and `v4l2src` (`gstreamer1.0-plugins-good`).
