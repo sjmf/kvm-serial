@@ -151,7 +151,8 @@ If they are missing, importing `PyQt5.QtMultimedia` will fail in
 [kvm_serial/backend/video.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/backend/video.py).
 
 Camera capture also needs GStreamer's `camerabin` element
-(`gstreamer1.0-plugins-bad`) and `v4l2src` (`gstreamer1.0-plugins-good`).
+(`gstreamer1.0-plugins-bad`, or `gstreamer1.0-plugins-extra` from Ubuntu 26.04)
+and `v4l2src` (`gstreamer1.0-plugins-good`).
 Without `camerabin`, enumeration still lists the V4L2 devices, but each camera
 stays in `UnavailableStatus` and never opens.
 

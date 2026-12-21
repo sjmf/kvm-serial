@@ -169,7 +169,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 
 Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` and `.rpm` install them automatically.
 
-On Linux, Qt5 captures video through GStreamer. Its `camerabin` element (in the "bad" plugin set) and `v4l2src` (in the "good" set) are both required. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
+On Linux, Qt5 captures video through GStreamer. Its `camerabin` element and `v4l2src` (in the "good" plugin set) are both required. `camerabin` is in the "bad" set up to Ubuntu 24.04, and in `gstreamer1.0-plugins-extra` from Ubuntu 26.04: on 26.04, install that instead of `gstreamer1.0-plugins-bad` below. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
 
 **Ubuntu/Debian**:
 
