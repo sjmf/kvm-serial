@@ -21,13 +21,13 @@ movements and scan codes to the remote computer.
 
 The `kvm_serial` package provides options for running the GUI, or as a script providing flexible options.
 
-<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="https://raw.githubusercontent.com/sjmf/kvm-serial/fe4ba149c37716930a7376601ea75cda4b4de51c/kvm_serial/assets/icon.png" alt="App icon" height="100" /></a>
+---
 
-<hr />
+<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="https://raw.githubusercontent.com/sjmf/kvm-serial/fe4ba149c37716930a7376601ea75cda4b4de51c/kvm_serial/assets/icon.png" alt="App icon" width="100" height="100" /></a>
 
 __[Download the latest release](https://github.com/sjmf/kvm-serial/releases/latest/)__ for Windows, Mac or Linux.
 
-*See [INSTALLATION.md](docs/INSTALLATION.md) for information on installing serial drivers, if required.*
+*See [Installation](docs/INSTALLATION.md) for information on installing serial drivers, if required.*
 
 ## GUI Usage
 
