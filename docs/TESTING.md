@@ -403,25 +403,25 @@ By placing this in the root `tests/conftest.py`, the mocks apply to all test gro
 Tests are organised by feature area:
 
 1. **Initialization & Configuration** (`test_kvm_init.py`)
-   - Window setup, menu creation, device discovery
+    - Window setup, menu creation, device discovery
 
 2. **Device Management** (`test_kvm_device_mgmt.py`)
-   - Serial port selection, camera enumeration, baud rate configuration, connection error handling
+    - Serial port selection, camera enumeration, baud rate configuration, connection error handling
 
 3. **Settings Persistence** (`test_kvm_settings_persistence.py`)
-   - INI file operations, default value handling, invalid settings recovery
+    - INI file operations, default value handling, invalid settings recovery
 
 4. **Event Handling** (`test_kvm_events.py`)
-   - Mouse coordinate translation, keyboard event processing, focus management
+    - Mouse coordinate translation, keyboard event processing, focus management
 
-5. **Video Processing** (`test_kvm_video.py`)
-   - Frame capture logic, frame rate management, error handling
+5. **Video** (`test_kvm_video.py`)
+    - Opening and switching cameras, waiting for load, viewfinder pixel format selection
 
 6. **Paste** (`test_kvm_paste.py`)
-   - Clipboard-to-remote text transmission, scancode sequencing
+    - Clipboard-to-remote text transmission, scancode sequencing
 
 7. **Screenshot** (`test_kvm_screenshot.py`)
-   - Screen capture and save functionality
+    - Screen capture and save functionality
 
 ### File Naming
 
@@ -543,14 +543,14 @@ Tests run automatically via GitHub Actions (see `.github/workflows/test.yml`). K
 Potential test suite improvements:
 
 1. **Integration Tests**
-   - End-to-end workflows
-   - Settings persistence across restarts
-   - Device reconnection scenarios
+    - End-to-end workflows
+    - Settings persistence across restarts
+    - Device reconnection scenarios
 
 2. **Performance Tests**
-   - Frame rate under load
-   - Memory usage patterns
-   - Serial communication latency
+    - Frame rate under load
+    - Memory usage patterns
+    - Serial communication latency
 
 ## Summary
 

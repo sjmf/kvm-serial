@@ -77,8 +77,8 @@ See [INSTALLATION.md](INSTALLATION.md) for detailed driver download links and in
 1. Plug the **USB-A (HID) end** of the CH9329 cable into the **target machine**.
 2. Plug the **serial end** (or USB-to-UART adapter) into your **host machine**.
 3. Verify a serial port appears on the host:
-   - macOS/Linux: `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - Windows: `COM3`, `COM4`, etc.
+    - macOS/Linux: `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - Windows: `COM3`, `COM4`, etc.
 
 > **Wiring note (DIY modules only):** Connect only TX, RX, and GND between the UART adapter and the CH9329. Do not connect 5 V / VCC — the chip is powered by the target's USB port.
 

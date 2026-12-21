@@ -130,16 +130,16 @@ If the macOS app hangs when requesting camera access:
 1. The app likely wasn't code signed with entitlements
 2. Rebuild and sign the app:
 
-   ```bash
-   pyinstaller kvm-gui.spec
-   codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
-   ```
+    ```bash
+    pyinstaller kvm-gui.spec
+    codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
+    ```
 
 3. If permissions were previously denied, reset them:
 
-   ```bash
-   tccutil reset Camera dev.finnigan.kvm-serial
-   ```
+    ```bash
+    tccutil reset Camera dev.finnigan.kvm-serial
+    ```
 
 **Why this happens:** macOS requires apps to be code signed (even with ad-hoc signatures) to properly handle permission dialogs. Without signing, the permission callback system can fail, causing hangs.
 

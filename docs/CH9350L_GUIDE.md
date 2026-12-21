@@ -130,22 +130,22 @@ in the `baud` menu in kvm-serial.
 1. Set the dipswitch **SEL = 0** (UC mode) and choose a working state (S0/S1).
 2. Connect the UC module's USB-A connector to the **target machine**.
 3. Connect the UC module's serial/UART header to your **host machine** via a 3.3 V USB-to-UART
-   adapter (e.g. CP2102, CH340):
+    adapter (e.g. CP2102, CH340):
 
-   ```text
-   Host PC (USB) ──► USB-to-UART adapter (3.3 V TTL)
-                     │
-                     │ TX ──► RX  ┐
-                     │ RX ◄── TX  ├─ CH9350L UC module
-                     │ GND ── GND ┘
-                     │
-                     ▼
-              USB-A (target PC)
-   ```
+    ```text
+    Host PC (USB) ──► USB-to-UART adapter (3.3 V TTL)
+                      │
+                      │ TX ──► RX  ┐
+                      │ RX ◄── TX  ├─ CH9350L UC module
+                      │ GND ── GND ┘
+                      │
+                      ▼
+               USB-A (target PC)
+    ```
 
 4. Verify the serial port appears on the host:
-   - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
+    - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
 
 5. On the target machine, the UC should enumerate as a USB keyboard + mouse device.
 
