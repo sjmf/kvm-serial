@@ -77,7 +77,10 @@ class KeyboardListener(InputHandler):
 
     def stop(self):
         self.running = False
-        self.thread.join()
+        # The thread isn't started if a listener attached before this one
+        # failed to start, and a thread that never started can't be joined.
+        if self.thread.ident is not None:
+            self.thread.join()
 
     def run_keyboard(self):
         if self.mode is Mode.NONE:
