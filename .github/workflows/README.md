@@ -6,19 +6,35 @@ made by contributors and maintainers. They are documented here.
 ## Workflows
 
 ### `test.yml` - Continuous Testing
-**Triggers:** Push to any branch, pull requests
+**Triggers:** Push to any branch that changes `kvm_serial/**` or `tests/**` (not version tags),
+pull requests, and calls from `release.yml`
 **Purpose:** Run unit tests and code coverage
 
-- Runs pytest test suite
-- Generates coverage reports
-- Uploads coverage to Codecov
+- **test** runs the full pytest suite on Ubuntu
+- **test-windows** runs the Windows-only tests (Raw Input and mouse) on Windows
+- Both upload coverage to Codecov, which merges the reports (skipped when `release.yml` calls it)
 
 ### `lint.yml` - Code Quality
-**Triggers:** Push to any branch, pull requests
+**Triggers:** Push that changes `kvm_serial/**` or `tests/**`, pull requests
 **Purpose:** Enforce code style
 
-- Runs Black code formatter check
+- Runs Black code formatter check on `kvm_serial` and `tests`
 - Ensures consistent code formatting
+
+### `markdownlint.yml` - Markdown Lint
+**Triggers:** Push or pull request that changes any `.md` file or `.pymarkdown.json`
+**Purpose:** Check Markdown style
+
+- Runs `pymarkdown` with the rules configured in `.pymarkdown.json`
+
+### `docs.yml` - Documentation Site
+**Triggers:** Push to `main` that changes `docs/**`, `mkdocs.yml`, `README.md`, `CONTRIBUTING.md`,
+this README or `scripts/generate_docs_index.py`; manual dispatch
+**Purpose:** Build the MkDocs site and deploy it to GitHub Pages
+
+- Runs `scripts/generate_docs_index.py`, which copies `README.md`, `CONTRIBUTING.md` and this
+  README into `docs/`
+- Runs `mkdocs gh-deploy`
 
 ### `release.yml` - PyPI Release
 **Triggers:** Push to tags matching `v*` (e.g., v1.5.2)
@@ -26,30 +42,32 @@ made by contributors and maintainers. They are documented here.
 
 **Jobs:**
 
-1. **test** - Run full test suite
+1. **test** - Run full test suite (calls `test.yml`)
 2. **build-and-publish** - Build and publish to PyPI using OIDC
-3. **create-release** - Create GitHub release with auto-generated notes
+3. **create-release** - Create GitHub release with auto-generated notes. Tags ending in a PEP 440
+    pre-release suffix (`a`, `b` or `rc` and a number, e.g. `v1.6.0rc1`) become GitHub pre-releases
+4. **trigger-binary-builds** - Start `build-binaries.yml` for the tag
 
 ### `build-binaries.yml` - Executable Builds
-**Triggers:** Push to tags matching `v*`, manual dispatch
+**Triggers:** Manual dispatch only: `release.yml` starts it for each version tag, or run it by hand
 **Purpose:** Build platform-specific executables and attach to release
 
 **Jobs:**
 
 1. **build** - One build matrix job per platform, run in parallel (`fail-fast: false`, so one
-   failure doesn't cancel the others). Each entry sets `platform` and `arch`, which name every
-   file it produces: `KVM-Serial-{version}-{platform}-{arch}.{ext}`.
+    failure doesn't cancel the others). Each entry sets `platform` and `arch`, which name every
+    file it produces: `KVM-Serial-{version}-{platform}-{arch}.{ext}`.
 
-   | Runner | Platform | Arch | Output |
-   |--------|----------|------|--------|
-   | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
-   | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
-   | `windows-latest` | Windows | x86_64 | `.exe` (onefile) |
-   | `ubuntu-latest` | Linux | x86_64 | `.AppImage`, `.deb` and `.rpm` |
+    | Runner | Platform | Arch | Output |
+    |--------|----------|------|--------|
+    | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
+    | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
+    | `windows-latest` | Windows | x86_64 | `.exe` (onefile) |
+    | `ubuntu-latest` | Linux | x86_64 | `.AppImage`, `.deb` and `.rpm` |
 
-   Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
-   Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`,
-   `scripts/build-deb.sh` and `scripts/build-rpm.sh`.
+    Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
+    Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`,
+    `scripts/build-deb.sh` and `scripts/build-rpm.sh`.
 
 2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
     - Waits for every build to succeed
@@ -63,15 +81,13 @@ When you push a version tag (e.g., `v1.5.2`), the following happens automaticall
 
 ```text
 Tag pushed: v1.5.2
-├─ release.yml
-│  ├─ 1. Run tests
-│  ├─ 2. Build Python package
-│  ├─ 3. Publish to PyPI
-│  └─ 4. Create GitHub Release
-│
-└─ build-binaries.yml
-   ├─ 1. Build matrix: macOS x86_64, macOS arm64, Windows x86_64, Linux x86_64 (parallel)
-   └─ 2. Generate SHA256SUMS and upload binaries to release
+└─ release.yml
+   ├─ 1. Run tests
+   ├─ 2. Build Python package and publish to PyPI
+   ├─ 3. Create GitHub Release
+   └─ 4. Start build-binaries.yml for the tag
+         ├─ 1. Build matrix: macOS x86_64, macOS arm64, Windows x86_64, Linux x86_64 (parallel)
+         └─ 2. Generate SHA256SUMS and upload binaries to release
 ```
 
 **Result:** GitHub release with:
@@ -92,9 +108,12 @@ You can manually trigger the binary builds workflow:
 1. Go to Actions → Build Executable Binaries
 2. Click "Run workflow"
 3. Select branch
-4. Click "Run workflow"
+4. Leave **tag** empty
+5. Click "Run workflow"
 
-This will build binaries but won't create a release (useful for testing).
+With no tag, this builds the selected commit and keeps the binaries as workflow artifacts without
+uploading them to a release (useful for testing). Given a tag, it builds that tag and uploads the
+binaries to its existing GitHub release.
 
 ## Platform-Specific Notes
 
@@ -122,7 +141,7 @@ This will build binaries but won't create a release (useful for testing).
 Each platform runner has:
 
 - Python 3.10
-- All dependencies from `requirements.txt`
+- The package and its dev dependencies (`pip install -e ".[dev]"`)
 - PyInstaller 6.0+ (from dev dependencies)
 
 ## Troubleshooting
@@ -152,7 +171,7 @@ Each platform runner has:
 
 - PyPI publishing uses OIDC (no API tokens)
 - Release creation requires `contents: write` permission
-- Workflows only trigger on tags (protected)
+- PyPI publishing and GitHub releases only run for `v*` tags
 
 ### Code Signing
 
