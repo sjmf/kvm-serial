@@ -224,3 +224,64 @@ class TestRawMouseReaderOnWindows:
         assert reader.error is None
         assert not reader.is_alive()
         assert ((5, 0),) in op.on_move_relative.call_args_list
+
+
+class TestRawMouseReaderStartTimeout:
+    def test_thread_set_up_after_timeout_does_not_read(self):
+        """
+        If setup takes longer than start() waits, start() raises, and the
+        thread then stops instead of reading input nobody will stop.
+        """
+        import threading
+
+        with patch("sys.platform", "win32"):
+            reader = RawMouseReader(MagicMock())
+        reader.START_TIMEOUT = 0.05
+        start_gave_up = threading.Event()
+        published = []
+
+        def slow_setup():
+            start_gave_up.wait(timeout=2.0)
+            published.append(reader._publish_thread_id(42))
+
+        with patch.object(reader, "_run", side_effect=slow_setup):
+            with pytest.raises(RuntimeError, match="timed out"):
+                reader.start()
+            start_gave_up.set()
+            reader.join(timeout=2.0)
+
+        assert published == [False]
+        assert reader._thread_id is None
+        assert not reader.is_alive()
+
+    def test_thread_id_published_before_timeout(self):
+        with patch("sys.platform", "win32"):
+            reader = RawMouseReader(MagicMock())
+
+        assert reader._publish_thread_id(42) is True
+        assert reader._thread_id == 42
+
+
+@pytest.mark.windows
+class TestRawMouseReaderStartTimeoutOnWindows:
+    def test_slow_setup_unregisters_after_timeout(self):
+        """With real Raw Input: setup slower than start() waits ends with the
+        thread stopping by itself, rather than reading."""
+        import time
+
+        reader = RawMouseReader(MagicMock())
+        reader.START_TIMEOUT = 0.1
+        real_init = RawMouseTranslator.__init__
+
+        def slow_init(self, *args, **kwargs):
+            time.sleep(0.5)  # longer than start() waits
+            real_init(self, *args, **kwargs)
+
+        with patch.object(RawMouseTranslator, "__init__", slow_init):
+            with pytest.raises(RuntimeError, match="timed out"):
+                reader.start()
+            reader.join(timeout=2.0)
+
+        assert not reader.is_alive()
+        assert reader.error is None
+        assert reader._thread_id is None

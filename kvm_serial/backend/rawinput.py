@@ -105,16 +105,36 @@ class RawMouseReader(threading.Thread):
         self.error = None  # why the thread stopped, if it failed
         self._thread_id = None  # set once the thread is receiving input
         self._ready = threading.Event()
+        # Set if start() gives up waiting. The thread checks it, under the
+        # lock, before it starts receiving input, so it can't start reading
+        # after start() has reported failure.
+        self._cancelled = False
+        self._lock = threading.Lock()
+
+    START_TIMEOUT = 2.0  # seconds start() waits for the thread to receive input
 
     def start(self):
         """Start the thread and wait until it is receiving input. Raises if it
         isn't, so the caller doesn't block the local mouse with no reader."""
         super().start()
-        self._ready.wait(timeout=2.0)
-        if self._thread_id is None:
+        self._ready.wait(timeout=self.START_TIMEOUT)
+        with self._lock:
+            started = self._thread_id is not None
+            if not started:
+                self._cancelled = True
+        if not started:
             reason = self.error or "timed out"
             self.stop()
             raise RuntimeError(f"Couldn't read mouse input with Raw Input: {reason}")
+
+    def _publish_thread_id(self, thread_id):
+        """Record the thread's id so stop() can reach it, unless start() has
+        already given up. Returns whether the thread should go on reading."""
+        with self._lock:
+            if self._cancelled:
+                return False
+            self._thread_id = thread_id
+            return True
 
     def stop(self):
         """End the thread's message loop and wait for it to clean up."""
@@ -284,15 +304,18 @@ class RawMouseReader(threading.Thread):
             user32.DestroyWindow(hwnd)
             raise error
 
-        self._thread_id = kernel32.GetCurrentThreadId()
-        logging.debug(
-            f"Reading mouse input with Raw Input (screen {screen[0]}x{screen[1]}, "
-            f"virtual screen {virtual_screen[0]}x{virtual_screen[1]})"
-        )
-        self._ready.set()
         msg = wt.MSG()
         raw = RAWINPUT()
         try:
+            # Inside the try, so the finally unregisters if start() gave up.
+            if not self._publish_thread_id(kernel32.GetCurrentThreadId()):
+                logging.debug("Raw Input set up after start() gave up waiting; not reading")
+                return
+            logging.debug(
+                f"Reading mouse input with Raw Input (screen {screen[0]}x{screen[1]}, "
+                f"virtual screen {virtual_screen[0]}x{virtual_screen[1]})"
+            )
+            self._ready.set()
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
                 if msg.message != WM_INPUT:
                     user32.DispatchMessageW(ctypes.byref(msg))
