@@ -1,5 +1,8 @@
 # Keyboard capture mode comparison
 
+> **⚠ Command-line specific article!**  
+> This article concerns the command-line tool `kvm_serial.control`, not the Qt GUI.
+
 Some capture methods require superuser privileges (`sudo`), for example `pyusb` provides the most accurate keyboard scancode capture, but needs to de-register the device driver for the input method in order to control it directly.
 
 For example usage, please see the [accompanying blogpost](https://wp.finnigan.dev/?p=682).
