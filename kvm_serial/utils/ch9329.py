@@ -8,6 +8,8 @@ reports on the target side. Frame layout:
     header(2B: 0x57 0xAB) + addr(1B) + cmd(1B) + len(1B) + data + checksum(1B)
 """
 
+import threading
+
 from kvm_serial.utils.communication import DataComm
 
 
@@ -18,6 +20,13 @@ class CH9329Comm(DataComm):
     Originally derived from beijixiaohu/ch9329Comm:
         https://github.com/beijixiaohu/CH9329_COMM/
     """
+
+    def __init__(self, port):
+        super().__init__(port)
+        # Serialise port writes: the keyboard and mouse listeners send from
+        # their own threads, and pyserial's Windows backend reuses one
+        # overlapped-write structure for every write, so two at once collide.
+        self._tx_lock = threading.Lock()
 
     def send(
         self,
@@ -56,7 +65,8 @@ class CH9329Comm(DataComm):
         packet = head + addr + cmd + length + data + bytes([checksum])
 
         # Write command to serial port
-        self.port.write(packet)
+        with self._tx_lock:
+            self.port.write(packet)
 
         return True
 

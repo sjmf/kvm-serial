@@ -84,6 +84,9 @@ addopts = [
     "--cov-report=lcov:lcov.info"
     ]
 timeout = 5
+markers = [
+    "windows: needs real Win32 APIs; skipped elsewhere, run alone on the Windows CI runner",
+]
 
 
 [tool.coverage.run]
