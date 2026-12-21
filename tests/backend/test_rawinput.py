@@ -142,6 +142,28 @@ class TestRawMouseReader:
 
         assert not reader.is_alive()
 
+    def test_stop_after_thread_ends_posts_nothing(self):
+        """
+        Once the thread has ended, stop() doesn't post WM_QUIT to its old
+        thread id, which Windows may have given to another thread. control
+        stops every listener twice on exit, through the manager's stop() and
+        then its reset().
+        """
+        with patch("sys.platform", "win32"):
+            reader = RawMouseReader(MagicMock())
+
+        def run_then_quit():
+            reader._thread_id = 42  # as the message loop sets it
+
+        with patch.object(reader, "_run", side_effect=run_then_quit):
+            reader.run()
+
+        with patch("ctypes.WinDLL", create=True) as windll:
+            reader.stop()
+
+        assert reader._thread_id is None
+        windll.assert_not_called()
+
     def test_stop_without_start_does_nothing(self):
         with patch("sys.platform", "win32"):
             reader = RawMouseReader(MagicMock())

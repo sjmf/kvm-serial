@@ -140,6 +140,9 @@ class RawMouseReader(threading.Thread):
             if self.on_error:
                 self.on_error()
         finally:
+            # The thread is gone, so a later stop() mustn't post WM_QUIT to
+            # its id: Windows reuses thread ids.
+            self._thread_id = None
             self._ready.set()
 
     def _run(self):
