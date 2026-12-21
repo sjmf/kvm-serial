@@ -8,6 +8,8 @@ on:
       - 'mkdocs.yml'
       - 'README.md'
       - 'CONTRIBUTING.md'
+      - '.github/workflows/README.md'
+      - 'scripts/generate_docs_index.py'
   workflow_dispatch:
 
 permissions:
