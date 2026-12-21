@@ -77,9 +77,9 @@ change that ends loading.
 In [kvm_serial/kvm.py](../kvm_serial/kvm.py):
 
 - `__init_video()` creates:
-  - `QGraphicsScene`
-  - `VideoGraphicsView` (custom subclass)
-  - `QGraphicsVideoItem` (`self.video_item`)
+    - `QGraphicsScene`
+    - `VideoGraphicsView` (custom subclass)
+    - `QGraphicsVideoItem` (`self.video_item`)
 - `video_item.nativeSizeChanged` is connected to
   `_on_video_native_size_changed()`
 

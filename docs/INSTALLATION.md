@@ -37,19 +37,19 @@ Most CH9329 devices use a USB to UART bridge chip to communicate with your compu
 **Common USB to UART Bridge Chips**:
 
 1. **Silicon Labs CP210x** (CP2102, CP2104, CP2105, etc.)
-   - **Download**: [CP210x USB to UART Bridge VCP Drivers](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
-   - **Recommended Version**: CP210x Windows Drivers v6.7.6 (Released 9/3/2020) or later
+    - **Download**: [CP210x USB to UART Bridge VCP Drivers](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
+    - **Recommended Version**: CP210x Windows Drivers v6.7.6 (Released 9/3/2020) or later
 
 2. **FTDI** (FT232, FT234X, FT4232H, etc.)
-   - **Download**: [FTDI VCP Drivers](https://ftdichip.com/drivers/vcp-drivers/)
+    - **Download**: [FTDI VCP Drivers](https://ftdichip.com/drivers/vcp-drivers/)
 
 3. **Prolific PL2303**
-   - The Prolific product page for the PL2303 has gone. An alternative is available at: [Plugable USB Serial Adapter Drivers](https://plugable.com/pages/prolific-drivers)
-   - Alternately, a GitHub repo with Windows 11-compatible PL2303 drivers is available at [theAmberLion/Prolific](https://github.com/theAmberLion/Prolific).
+    - The Prolific product page for the PL2303 has gone. An alternative is available at: [Plugable USB Serial Adapter Drivers](https://plugable.com/pages/prolific-drivers)
+    - Alternately, a GitHub repo with Windows 11-compatible PL2303 drivers is available at [theAmberLion/Prolific](https://github.com/theAmberLion/Prolific).
 
 4. **WCH CH340/CH341**
-   - **Download**: [WCH CH340 Drivers](http://www.wch-ic.com/downloads/CH341SER_ZIP.html)
-   - **Note**: Windows 10/11 often include these drivers automatically
+    - **Download**: [WCH CH340 Drivers](http://www.wch-ic.com/downloads/CH341SER_ZIP.html)
+    - **Note**: Windows 10/11 often include these drivers automatically
 
 **Installation Steps**:
 
@@ -57,9 +57,9 @@ Most CH9329 devices use a USB to UART bridge chip to communicate with your compu
 2. Extract and run the installer
 3. Connect your CH9329 device via USB
 4. Verify installation:
-   - Open Device Manager (Win + X → Device Manager)
-   - Look under "Ports (COM & LPT)" for your device
-   - Note the COM port number (e.g., COM3, COM4)
+    - Open Device Manager (Win + X → Device Manager)
+    - Look under "Ports (COM & LPT)" for your device
+    - Note the COM port number (e.g., COM3, COM4)
 
 ### Windows Permissions
 

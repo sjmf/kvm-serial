@@ -7,7 +7,7 @@ This document provides quick reference for building executables locally.
 - Python 3.10+
 - All dependencies from `requirements.txt` installed
 - Development dependencies (includes PyInstaller):
-  - Using pip: `pip install -e ".[dev]"`
+    - Using pip: `pip install -e ".[dev]"`
 
 ## Building Locally
 
@@ -92,17 +92,17 @@ chmod +x dist/kvm-gui
 The build is configured in `kvm-gui.spec`:
 
 - **Build mode**:
-  - macOS: onedir mode (required for PyInstaller 7.0+)
-  - Windows/Linux: onefile mode for simpler distribution
+    - macOS: onedir mode (required for PyInstaller 7.0+)
+    - Windows/Linux: onefile mode for simpler distribution
 - **Icons**: Platform-specific icons from `assets/` directory
 - **Hidden imports**: Explicitly includes PyQt5, OpenCV, serial, pynput
 - **Excludes**: Removes tkinter, matplotlib, scipy, pandas to reduce size
 - **Console**: Disabled (GUI application)
 - **macOS**:
-  - Creates .app bundle with Info.plist for camera/input permissions
-  - Includes entitlements file (`assets/entitlements.plist`) for:
-    - Camera access
-    - PyInstaller runtime compatibility (JIT, unsigned memory, library loading)
+    - Creates .app bundle with Info.plist for camera/input permissions
+    - Includes entitlements file (`assets/entitlements.plist`) for:
+        - Camera access
+        - PyInstaller runtime compatibility (JIT, unsigned memory, library loading)
 
 ## Troubleshooting
 
@@ -161,10 +161,10 @@ Automated builds are handled by GitHub Actions:
 - Triggers: On version tags (`v*`) or manual dispatch
 - Platforms: macOS, Windows, and Linux
 - Build artifacts, named `KVM-Serial-{version}-{platform}-{arch}.{ext}`:
-  - macOS: `KVM-Serial-{version}-macOS-arm64.dmg` and `KVM-Serial-{version}-macOS-x86_64.dmg` (ad-hoc signed)
-  - Windows: `KVM-Serial-{version}-Windows-x86_64.exe`
-  - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage`, `.deb` and `.rpm`
-  - `SHA256SUMS`: checksums of the files above
+    - macOS: `KVM-Serial-{version}-macOS-arm64.dmg` and `KVM-Serial-{version}-macOS-x86_64.dmg` (ad-hoc signed)
+    - Windows: `KVM-Serial-{version}-Windows-x86_64.exe`
+    - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage`, `.deb` and `.rpm`
+    - `SHA256SUMS`: checksums of the files above
 - Artifacts: Automatically attached to GitHub releases
 - The in-app update checker builds the file name it expects from this naming format, so
   installed copies rely on it: don't rename the assets (see the comment at the top of

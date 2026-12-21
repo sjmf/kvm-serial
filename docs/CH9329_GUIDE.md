@@ -70,8 +70,8 @@ The CH9329 operates at 3.3 V or 5 V TTL. Default baud rate is **9600 bps**; the 
 1. Connect the CH9329 module/cable to the **target machine** via USB.
 2. Connect the serial end (or USB-to-UART adapter) to your **host machine** via USB.
 3. Verify the device appears as a serial port on the host:
-   - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
+    - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
 4. On the target machine, the CH9329 should enumerate as a USB keyboard + mouse. No drivers
    are needed on the target side.
 

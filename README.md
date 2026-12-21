@@ -55,6 +55,7 @@ Turn this on or off under **Options → Check for Updates on Startup**, or check
 **File → Check for Updates...**. The headless `kvm-control` script never checks for updates.
 
 kvm-serial supports both CH9329 and CH9350L bridge hardware. See the user guides for hardware-specific setup:
+
 - [CH9329 User Guide](docs/CH9329_GUIDE.md) — cables, wiring, and usage for CH9329 modules
 - [CH9350L User Guide](docs/CH9350L_GUIDE.md) — dipswitch configuration, working states, and usage for CH9350L modules
 - [SUPPORTED_DEVICES.md](docs/SUPPORTED_DEVICES.md) — protocol and feature comparison

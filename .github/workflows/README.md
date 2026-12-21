@@ -24,6 +24,7 @@ This directory contains CI/CD workflows for the KVM Serial project.
 **Purpose:** Publish Python package to PyPI
 
 **Jobs:**
+
 1. **test** - Run full test suite
 2. **build-and-publish** - Build and publish to PyPI using OIDC
 3. **create-release** - Create GitHub release with auto-generated notes
@@ -33,6 +34,7 @@ This directory contains CI/CD workflows for the KVM Serial project.
 **Purpose:** Build platform-specific executables and attach to release
 
 **Jobs:**
+
 1. **build** - One build matrix job per platform, run in parallel (`fail-fast: false`, so one
    failure doesn't cancel the others). Each entry sets `platform` and `arch`, which name every
    file it produces: `KVM-Serial-{version}-{platform}-{arch}.{ext}`.
@@ -49,10 +51,10 @@ This directory contains CI/CD workflows for the KVM Serial project.
    `scripts/build-deb.sh` and `scripts/build-rpm.sh`.
 
 2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
-   - Waits for every build to succeed
-   - Downloads all build artifacts
-   - Generates `SHA256SUMS` over them
-   - Uploads to the GitHub release created by `release.yml`
+    - Waits for every build to succeed
+    - Downloads all build artifacts
+    - Generates `SHA256SUMS` over them
+    - Uploads to the GitHub release created by `release.yml`
 
 ## Release Process
 
@@ -72,6 +74,7 @@ Tag pushed: v1.5.2
 ```
 
 **Result:** GitHub release with:
+
 - Auto-generated release notes
 - macOS: `KVM-Serial-v1.6.0-macOS-arm64.dmg` and `KVM-Serial-v1.6.0-macOS-x86_64.dmg`
 - Windows: `KVM-Serial-v1.6.0-Windows-x86_64.exe`
@@ -116,6 +119,7 @@ This will build binaries but won't create a release (useful for testing).
 ## Build Requirements
 
 Each platform runner has:
+
 - Python 3.10
 - All dependencies from `requirements.txt`
 - PyInstaller 6.0+ (from dev dependencies)
@@ -152,9 +156,9 @@ Each platform runner has:
 ### Code Signing
 
 - **macOS**: Builds are ad-hoc signed with entitlements for proper permission handling
-  - Entitlements file: `assets/entitlements.plist`
-  - Signing command: `codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"`
-  - Ad-hoc signatures work for local testing but not for distribution outside GitHub
+    - Entitlements file: `assets/entitlements.plist`
+    - Signing command: `codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"`
+    - Ad-hoc signatures work for local testing but not for distribution outside GitHub
 - **Windows**: Not currently signed (users will see SmartScreen warnings)
 - **Linux**: AppImage format doesn't require code signing
 
