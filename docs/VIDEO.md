@@ -10,8 +10,10 @@ on Linux, reached through GStreamer's `camerabin` and `v4l2src`) behind a single
 Video capture is implemented with QtMultimedia end-to-end:
 
 - device enumeration: `QCameraInfo.availableCameras()`
-- capability probing: `QCamera(...).supportedViewfinderSettings()`
-- active capture: `QCamera(...).setViewfinder(QGraphicsVideoItem)` + `start()`
+- capability probing: `QCamera(...).load()`, `wait_for_loaded()`, then
+  `supportedViewfinderSettings()`
+- active capture: `QCamera(...).setViewfinder(QGraphicsVideoItem)`, `load()`,
+  viewfinder settings with a pixel format the item can draw, then `start()`
 
 Relevant code:
 
@@ -33,7 +35,9 @@ kvm_serial/kvm.py
   KVMQtGui._set_camera(camera, width, height):
     QCamera(camera.info)
       .setViewfinder(self.video_item)   # QGraphicsVideoItem in video_scene
-      .setViewfinderSettings(...)       # resolution
+      .load() + wait_for_loaded()       # settings list is empty until loaded
+      .setViewfinderSettings(...)       # resolution + pixel format from
+                                        #   _pick_viewfinder_settings()
       .start()                          # Qt streams frames into video_item
 ```
 
@@ -83,8 +87,9 @@ In [kvm_serial/kvm.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/k
 - `video_item.nativeSizeChanged` is connected to
   `_on_video_native_size_changed()`
 
-In `__init_timers()`, device initialization is deferred with `QTimer.singleShot`
-so menu/device setup runs after the event loop starts.
+`__init_timers()` defers `__init_devices()` with `QTimer.singleShot(0, ...)`, so
+device setup runs after the event loop starts. `__init_devices()` fills the device
+menus, resolves the settings path, then schedules `_load_settings()` 10 ms later.
 
 `_populate_video_devices()` calls `enumerate_cameras()`, then:
 
@@ -93,23 +98,32 @@ so menu/device setup runs after the event loop starts.
 3. populates the resolution menu from cached capabilities for device 0
 
 Actual camera opening is deferred to `_load_settings()`, which is the single
-source of truth for applying the saved camera choice and saved resolution via
-`_set_camera(...)`. `_load_settings()` sets `video_var` to the saved index,
-loads `resolution_var` from settings, then calls `_populate_resolution_menu()`
-for the active device — which rebuilds the resolution menu and opens the camera
-at the correct resolution in a single `_set_camera(...)` call.
+source of truth for applying the saved camera choice and saved resolution.
+`_load_settings()` sets `video_var` to the saved index, loads `resolution_var`
+from settings, then calls `_populate_resolution_menu()` for the active device.
+That rebuilds the resolution menu and, when the device supports the saved
+resolution, opens the camera at it in a single `_set_camera(...)` call. When no
+resolution is saved, or the device doesn't support it,
+`_populate_resolution_menu()` clears `resolution_var` without opening the camera,
+and `_load_settings()` then opens the camera at its default resolution.
+
+**Options → Video Device → Refresh Devices** re-enumerates cameras
+(`_refresh_video_devices()`). If the active camera is still present, matched by
+`unique_id`, it keeps streaming and only its position in the list is updated.
+Otherwise the first camera found is opened, or video stops if there are none.
 
 ## Opening and Switching Cameras
 
 `_set_camera(camera, width=None, height=None)` in
 [kvm_serial/kvm.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/kvm.py):
 
-1. stops/unloads any previously active `self.qcamera`
+1. stops/unloads any previously active `self.qcamera` (`_stop_camera()`)
 2. creates a new `QCamera(camera.info)`
 3. attaches sink: `setViewfinder(self.video_item)`
 4. calls `load()` and waits for loaded state via `wait_for_loaded()`, so
-   `supportedViewfinderSettings()` is populated before a format is picked
-5. optionally applies resolution via `QCameraViewfinderSettings`
+    `supportedViewfinderSettings()` is populated before a format is picked
+5. applies `QCameraViewfinderSettings` from `_pick_viewfinder_settings()` for the
+    requested resolution, or for the camera's `default_resolution` when none is given
 6. starts capture with `start()`
 
 The wait spins a nested event loop, so a menu action can call `_set_camera(...)`
@@ -120,10 +134,33 @@ newer camera.
 Errors from Qt camera initialization are routed to
 `_on_camera_initialization_error()` via `self.qcamera.error.connect(...)`.
 
+## Pixel Format Selection
+
+`QGraphicsVideoItem` draws through `QPainterVideoSurface`, which can't render
+every format a camera offers. Without an explicit pixel format, Qt takes the first
+one in `supportedViewfinderSettings()`, which for many webcams and capture cards
+is one the surface can't draw: the result is "Failed to start viewfinder" or a
+black screen.
+
+`_pick_viewfinder_settings(width, height)` reads the formats the camera offers at
+that resolution and picks:
+
+1. the first of ARGB32, BGRA32 and NV12 that it offers
+2. otherwise, an offered format not known to fail on this platform:
+    - macOS (AVFoundation): UYVY and YUYV fail
+    - Windows (DirectShow): Jpeg (MJPG) fails; YUYV works
+    - Linux (GStreamer): no failures recorded
+3. otherwise, an offered format anyway, with a warning that the feed will likely
+    be black
+
+It returns `None` when the camera offers nothing at that resolution, and
+`_set_camera()` then lets Qt choose.
+
 ## Resolution Behavior
 
 - The resolution menu is built from `CameraProperties.resolutions`
-  (`_populate_resolution_menu`).
+  (`_populate_resolution_menu`): **Use Default**, which clears the override,
+  then the supported resolutions, largest first.
 - `resolution_var` stores the selected override as `WIDTHxHEIGHT`.
 - If saved/selected resolution is unsupported for a newly selected camera,
   code falls back to that camera's default resolution and resets menu state.
@@ -131,7 +168,13 @@ Errors from Qt camera initialization are routed to
 ## Native Size and Coordinate Mapping
 
 `_on_video_native_size_changed()` updates `video_item` size and scene rect when
-the first decoded frame reports its real dimensions.
+the first decoded frame reports its real dimensions, then re-applies the scale
+mode.
+
+**View → Scale Video** either fits the video to the window, keeping its aspect
+ratio, or fixes the scale at 1:4, 1:2, 1:1 or 2:1 (`_apply_scale_mode()`).
+**View → Resize Window to Video** resizes the window so the view matches the video
+at the current scale, or at 1:1 in fit mode.
 
 Mouse coordinate mapping and status reporting rely on `_camera_resolution()`,
 which prefers `video_item.nativeSize()` and falls back to camera/default values.
