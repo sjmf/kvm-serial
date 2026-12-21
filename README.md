@@ -29,6 +29,8 @@ __[Download the latest release](https://github.com/sjmf/kvm-serial/releases/late
 
 *See [Installation](docs/INSTALLATION.md) for information on installing serial drivers, if required.*
 
+<br clear="left" />
+
 ## GUI Usage
 
 Run the GUI using the [executable for your platform](https://github.com/sjmf/kvm-serial/releases/latest/), or with Python using `python -m kvm_serial`.
