@@ -59,12 +59,52 @@ jobs:
           echo "make_latest=true" >> "$GITHUB_OUTPUT"
         fi
 
+    # The parts of the release notes that repeat in every release. GitHub's generated notes
+    # ("What's Changed") follow them, and the summary of the release is written above them by
+    # hand after the release is created. SignPath Foundation requires the link to the code
+    # signing policy on the download pages.
+    - name: Write release notes template
+      env:
+        TAG: ${{ github.ref_name }}
+        PRERELEASE: ${{ steps.kind.outputs.prerelease }}
+      run: |
+        URL="https://github.com/${GITHUB_REPOSITORY}"
+        VERSION="${TAG#v}"
+        # The package version scripts/build-deb.sh and build-rpm.sh use (1.6.0rc1 -> 1.6.0~rc1)
+        PKG_VERSION=$(printf '%s' "$VERSION" | sed -E 's/^([0-9][0-9.]*[0-9])\.?(a|b|rc)([0-9]+)$/\1~\2\3/')
+        BODY="$RUNNER_TEMP/release-body.md"
+
+        if [ "$PRERELEASE" = "true" ]; then
+          cat >> "$BODY" <<EOF
+        This is a **pre-release**: it isn't shown as the latest release, and pip only installs it if you ask (\`pip install --pre kvm-serial\`). Please try it and report anything that doesn't work before the final release.
+
+        EOF
+        fi
+
+        printf '%s' "**Linux users:** install with \`sudo apt install ./KVM-Serial-${TAG}-Linux-x86_64.deb\` or \`sudo dnf install ./KVM-Serial-${TAG}-Linux-x86_64.rpm\`." >> "$BODY"
+        if [ "$PRERELEASE" = "true" ]; then
+          printf '%s' " The \`.deb\` and \`.rpm\` version this release as \`${PKG_VERSION}\`, so \`apt\` and \`dnf\` will upgrade it to the final release when that's out." >> "$BODY"
+        fi
+        printf '\n\n' >> "$BODY"
+
+        cat >> "$BODY" <<EOF
+        As always, if you find a problem or bug with this release, please feel free to raise an issue. Check out [\`CONTRIBUTING.md\`](${URL}/blob/${TAG}/CONTRIBUTING.md) for guidance.
+
+        Windows builds are code signed. See the [Code signing policy](${URL}/blob/main/docs/CODE_SIGNING.md) for further information.
+
+        ⚠️ **IMPORTANT**: as the macOS app in this release [isn't signed with an Apple certificate](https://sjmf.github.io/kvm-serial/INSTALLATION/#platform-specific-dependencies), macOS users will need to run \`xattr -dr com.apple.quarantine ./KVM\\ Serial.app\` to enable it. macOS will report that the app is damaged otherwise.
+        EOF
+
+        cat "$BODY"
+
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.ref_name }}
         name: ${{ github.ref_name }}
         generate_release_notes: true
+        # Placed above the generated notes
+        body_path: ${{ runner.temp }}/release-body.md
         prerelease: ${{ steps.kind.outputs.prerelease }}
         make_latest: ${{ steps.kind.outputs.make_latest }}
 

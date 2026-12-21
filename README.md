@@ -27,8 +27,9 @@ The `kvm_serial` package provides options for running the GUI, or as a script pr
 
 __[Download the latest release](https://github.com/sjmf/kvm-serial/releases/latest/)__ for Windows, Mac or Linux.
 
-- See *[Installation](docs/INSTALLATION.md)* for information on installing serial drivers, if required.
+- See *[Installation](docs/INSTALLATION.md)* for information on installing serial drivers, likely required on Windows.
 - *[Updates](docs/UPDATES.md)* describes how KVM Serial checks for updates.
+- The *[Code signing policy](docs/CODE_SIGNING.md)* provides information on the digital certificate used for the Windows builds.
 
 <br clear="left" />
 
@@ -181,6 +182,9 @@ if your system user does not have serial write permissions (resulting in a permi
 
 ## Acknowledgements
 With thanks to [@beijixiaohu](https://github.com/beijixiaohu), the author of the [ch9329Comm PyPi package](https://pypi.org/project/ch9329Comm/) and [GitHub repo](https://github.com/beijixiaohu/CH9329_COMM/) (in Chinese), some code of which is re-used under the MIT License.
+
+Windows builds are code signed using [SignPath.io](https://signpath.io/), with a certificate graciously provided by the [SignPath Foundation](https://signpath.org):
+see the [Code signing policy](docs/CODE_SIGNING.md) for more information.
 
 Thank you, once again, to everyone who has [contributed](CONTRIBUTING.md) to this project.
 

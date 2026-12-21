@@ -13,7 +13,7 @@ as this will be bundled in the application. However, steps regarding serial driv
 
 # Platform Specific Dependencies
 
-__Note:__ On modern Windows and Mac, this application is signed without a paid developer certificate (between $99 and $300). You will therefore see the following prompts:
+__Note:__ On Windows, the application is code signed by SignPath Foundation (see the [Code signing policy](CODE_SIGNING.md)). The Mac app is signed without a paid Apple developer certificate. You may therefore see the following prompts:
 
 ![Mac OSX Security Prompt](img/osx-sec-prompt.png)
 ![Windows Security Prompt](img/win-sec-prompt.png)
@@ -22,7 +22,7 @@ In order to run the binary app on Mac OSX, you will need to *right click -> Open
 
 As of MacOS Tahoe, the solution is to run `xattr -dr com.apple.quarantine ./KVM\ Serial.app` on the app from the terminal. The right-click solution no longer works.
 
-On Windows, you will need to click "More info" on the SmartScreen dialog to "Run anyway".
+On Windows, SmartScreen may still warn about a new release until it has been downloaded widely enough to build a reputation. If it does, check that the publisher shown is SignPath Foundation, then click "More info" and "Run anyway".
 
 As always, do not run apps on your machine which you do not trust. The entire build chain and source code for this application is available in the GitHub repository for you to verify if desired.
 
