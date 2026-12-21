@@ -121,7 +121,7 @@ and which UART frame format is used.
 | 1 | 1 | 115200 (default) |
 
 CH9350L defaults to **115200 bps**. You will need to select the correct baud rate for the hardware
-in the `baud` menu in kvm-serial.
+under **Options → Baud Rate** in kvm-serial.
 
 ---
 
@@ -197,12 +197,13 @@ For most users, **TTL UART is sufficient and requires no additional hardware**.
 ## GUI Usage
 
 1. Launch the GUI (`python -m kvm_serial` or the packaged executable).
-2. Open **Options → Protocol** and select a CH9350L option.
-   * **CH9350L (state 3, absolute mouse)** is recommended for GUI usage.
-   * Ensure the dipswitches on your hardware match the selected option.
-3. Open **Options → Baud** and select **115200** as the default for this chip.
-4. kvm-serial will automatically perform any startup handshake and begin forwarding keyboard and mouse input.
-5. Open **File → Save Configuration** to persist this configuration across restarts.
+2. Select your serial port under **Options → Serial Port**.
+3. Open **Options → Protocol** and select a CH9350L option.
+    * **CH9350L (state 3, abs mouse)** is recommended for GUI usage.
+    * Ensure the dipswitches on your hardware match the selected option.
+4. Open **Options → Baud Rate** and select **115200** as the default for this chip.
+5. kvm-serial will automatically perform any startup handshake and begin forwarding keyboard and mouse input.
+6. Open **File → Save Configuration** to persist this configuration across restarts.
 
 The GUI will indicate the connection state. For state 0/1, a descriptor handshake occurs on
 first connect; for states 2/3/4 the UC accepts input frames immediately after the startup

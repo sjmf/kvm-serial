@@ -113,9 +113,9 @@ python -m kvm_serial
 ```
 
 1. The app auto-enumerates serial ports and video devices.
-2. Open **File → Connect** and select your serial port, then click **Connect**.
-3. (Optional) Select the video capture card under **Options → Camera**.
-4. For CH9350L: open **Options → Protocol** and select the matching CH9350L state, then **Options → Baud → 115200**.
+2. Select your serial port under **Options → Serial Port**. The app connects as soon as you choose it.
+3. (Optional) Select the video capture card under **Options → Video Device**.
+4. For CH9350L: open **Options → Protocol** and select the matching CH9350L state, then **Options → Baud Rate → 115200**.
 5. Click in the video window — your keyboard and mouse are now forwarded to the remote machine.
 6. Use **File → Save Configuration** to persist your settings.
 
