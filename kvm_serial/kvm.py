@@ -48,7 +48,7 @@ from PyQt5.QtWidgets import (
 )
 
 import kvm_serial.utils.settings as settings_util
-from kvm_serial.utils.communication import list_serial_ports
+from kvm_serial.utils.communication import WRITE_TIMEOUT_S, list_serial_ports
 from kvm_serial.utils import scancode_to_ascii, string_to_scancodes
 from kvm_serial.utils.version import get_version
 from kvm_serial.utils.updates import (
@@ -1095,8 +1095,13 @@ class KVMQtGui(QMainWindow):
         ):
 
             try:
-                # Initialise serial port
-                self.serial_port = Serial(self.serial_port_var, self.baud_rate_var)
+                # Initialise serial port. Writes run on the GUI thread, so without a
+                # timeout a write that never completes (nothing reading the port, or a
+                # stalled link) freezes the whole window; with one it raises
+                # SerialTimeoutException, handled by _on_serial_write_error().
+                self.serial_port = Serial(
+                    self.serial_port_var, self.baud_rate_var, write_timeout=WRITE_TIMEOUT_S
+                )
                 logging.info(
                     f"Opened serial port {self.serial_port_var} at {self.baud_rate_var} baud"
                 )
@@ -1180,6 +1185,27 @@ class KVMQtGui(QMainWindow):
             #         return default_layout
 
             return default_layout
+
+    def _on_serial_write_error(self, error: Exception):
+        """
+        Handle a failed write to the serial port from a keyboard or mouse event.
+
+        Disconnect before showing the error, so events that arrive meanwhile don't
+        try to write again, and leave the app running so another port can be chosen
+        from Options -> Serial Port.
+        """
+        logging.error(f"Error writing to serial port {self.serial_port_var}: {error}")
+        self._stop_comm_manager()
+        self._close_serial_port()
+        self.keyboard_op = None
+        self.mouse_op = None
+        QMessageBox.critical(
+            self,
+            "Serial Error",
+            f"Error writing to serial port {self.serial_port_var}:\n{error}\n\n"
+            "Keyboard and mouse are disconnected. Choose a serial port from "
+            "Options -> Serial Port to reconnect.",
+        )
 
     def _close_serial_port(self):
         """
@@ -1802,7 +1828,10 @@ class KVMQtGui(QMainWindow):
         logging.info(f"Mouse {self.BUTTON_MAP[button]} {pressed} at {int(x)},{int(y)}")
 
         if self.mouse_op:
-            self.mouse_op.on_click(x, y, MouseButton[self.BUTTON_MAP[button]], down)
+            try:
+                self.mouse_op.on_click(x, y, MouseButton[self.BUTTON_MAP[button]], down)
+            except SerialException as e:
+                self._on_serial_write_error(e)
 
     def _on_mouse_move(self, x, y):
         # Store original scene coordinates
@@ -1830,6 +1859,8 @@ class KVMQtGui(QMainWindow):
             except (OverflowError, ValueError) as e:
                 logging.error(e)
                 logging.error(f"{self.pos_x}, {self.pos_y}, {camera_width}, {camera_height}")
+            except SerialException as e:
+                self._on_serial_write_error(e)
 
     def _toggle_mouse(self):
         logging.info("Toggling mouse pointer visibility")
@@ -1853,7 +1884,10 @@ class KVMQtGui(QMainWindow):
         logging.info(f"Mouse wheel scroll delta {dx} {dy} at {x}, {y}")
 
         if self.mouse_op:
-            self.mouse_op.on_scroll(x, y, dx, dy)
+            try:
+                self.mouse_op.on_scroll(x, y, dx, dy)
+            except SerialException as e:
+                self._on_serial_write_error(e)
 
         super().wheelEvent(event)
 
@@ -1878,8 +1912,7 @@ class KVMQtGui(QMainWindow):
                 else:
                     self.keyboard_last = "modifier"
             except SerialException as e:
-                QMessageBox.critical(self, "Error", f"Error writing to serial port: {e}")
-                self._on_quit()
+                self._on_serial_write_error(e)
 
         super().keyPressEvent(event)
 
@@ -1895,8 +1928,7 @@ class KVMQtGui(QMainWindow):
             if self.keyboard_op:
                 self.keyboard_op.parse_key(event)
         except SerialException as e:
-            QMessageBox.critical(self, "Error", f"Error writing to serial port: {e}")
-            self._on_quit()
+            self._on_serial_write_error(e)
 
         super().keyReleaseEvent(event)
 
