@@ -22,6 +22,51 @@ with open('pyproject.toml', 'r') as f:
 
 block_cipher = None
 
+APP_NAME = 'KVM Serial'
+COPYRIGHT = 'Copyright © 2023-2025 Samantha Finnigan'
+
+
+def windows_version_info(version):
+    """
+    Build the Windows version resource (the Details tab in Explorer's file properties).
+
+    Code signing requires the signed exe to carry a product name and version, and the SignPath
+    artifact configuration (.signpath/artifact-configuration.xml) checks them. The string
+    fields keep the full version (e.g. 1.6.0rc2); the fixed binary fields take four integers,
+    so they carry only the release part (1.6.0.0).
+    """
+    from packaging.version import Version
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo,
+        StringFileInfo,
+        StringStruct,
+        StringTable,
+        VarFileInfo,
+        VarStruct,
+        VSVersionInfo,
+    )
+
+    release = (tuple(Version(version).release) + (0, 0, 0, 0))[:4]
+    return VSVersionInfo(
+        ffi=FixedFileInfo(filevers=release, prodvers=release),
+        kids=[
+            StringFileInfo([
+                # 0409 = US English, 04B0 = Unicode (UTF-16)
+                StringTable('040904B0', [
+                    StringStruct('CompanyName', 'Samantha Finnigan'),
+                    StringStruct('FileDescription', APP_NAME),
+                    StringStruct('FileVersion', version),
+                    StringStruct('InternalName', 'kvm-gui'),
+                    StringStruct('LegalCopyright', COPYRIGHT),
+                    StringStruct('OriginalFilename', 'kvm-gui.exe'),
+                    StringStruct('ProductName', APP_NAME),
+                    StringStruct('ProductVersion', version),
+                ]),
+            ]),
+            VarFileInfo([VarStruct('Translation', [0x0409, 0x04B0])]),
+        ],
+    )
+
 # Hidden imports — modules PyInstaller's static analysis may miss.
 hiddenimports = [
     # PyQt5 modules and plugins
@@ -167,7 +212,7 @@ if sys.platform == 'darwin':
             'CFBundleDisplayName': 'KVM Serial',
             'CFBundleShortVersionString': VERSION,
             'CFBundleVersion': VERSION,
-            'NSHumanReadableCopyright': 'Copyright © 2023-2025 Samantha Finnigan',
+            'NSHumanReadableCopyright': COPYRIGHT,
             'NSHighResolutionCapable': 'True',
             # Camera and input monitoring permissions
             'NSCameraUsageDescription': 'KVM Serial needs camera access to capture video from the remote machine.',
@@ -199,4 +244,6 @@ else:
         codesign_identity=None,
         entitlements_file=None,
         icon='assets/icon.ico' if sys.platform == 'win32' else None,
+        # PyInstaller only embeds a version resource on Windows
+        version=windows_version_info(VERSION) if sys.platform == 'win32' else None,
     )

@@ -27,6 +27,9 @@ jobs:
   build:
     name: Build ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read  # Check out the tag
+      actions: read   # SignPath fetches the unsigned artifact and checks the run
     strategy:
       # Keep building the other platforms when one fails, as separate jobs did
       fail-fast: false
@@ -135,6 +138,68 @@ jobs:
       run: |
         Copy-Item -Path 'dist\\kvm-gui.exe' -Destination "dist\\$env:ASSET_STEM.exe"
 
+    # Windows: Authenticode-sign the exe through SignPath Foundation. The unsigned exe goes up
+    # as its own workflow artifact, SignPath signs it under the artifact configuration in
+    # .signpath/ and the signed copy replaces it in dist/. Builds for a tag use the
+    # release-signing policy, which waits for a maintainer to approve the request in SignPath;
+    # other builds use test-signing (self-signed test certificate, no approval). Skipped until
+    # the SIGNPATH_ORGANIZATION_ID repository variable is set, and so in forks too.
+
+    - name: Read package version for signing
+      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+      shell: bash
+      run: |
+        # The version the spec embeds (from pyproject.toml), which SignPath checks against
+        echo "PACKAGE_VERSION=$(python -c "import importlib.metadata as m; print(m.version('kvm-serial'))")" >> "$GITHUB_ENV"
+
+    - name: Upload unsigned Windows executable
+      id: upload-unsigned
+      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+      uses: actions/upload-artifact@v7
+      with:
+        # Not kvm-serial-*, so upload-release-assets never picks up the unsigned copy
+        name: unsigned-${{ matrix.platform }}-${{ matrix.arch }}
+        path: dist/${{ env.ASSET_STEM }}.exe
+        if-no-files-found: error
+
+    - name: Sign Windows executable with SignPath
+      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+        organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        project-slug: kvm-serial
+        signing-policy-slug: ${{ inputs.tag != '' && 'release-signing' || 'test-signing' }}
+        github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+        wait-for-completion: true
+        # Release signing waits for manual approval, so allow an hour rather than the
+        # default ten minutes
+        wait-for-completion-timeout-in-seconds: 3600
+        output-artifact-directory: dist/signed
+        parameters: |
+          version: ${{ toJSON(env.PACKAGE_VERSION) }}
+
+    - name: Replace Windows executable with the signed copy
+      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+      shell: pwsh
+      run: |
+        Move-Item -Force -Path "dist\\signed\\$env:ASSET_STEM.exe" -Destination "dist\\$env:ASSET_STEM.exe"
+        Remove-Item -Recurse -Force 'dist\\signed'
+
+    - name: Verify Windows signature
+      if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+      shell: pwsh
+      env:
+        RELEASE: ${{ inputs.tag != '' }}
+      run: |
+        $sig = Get-AuthenticodeSignature "dist\\$env:ASSET_STEM.exe"
+        $sig | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+        if ($null -eq $sig.SignerCertificate) { throw 'The executable is not signed' }
+        # The test certificate is self-signed, so Windows only trusts release signatures
+        if ($env:RELEASE -eq 'true' -and $sig.Status -ne 'Valid') {
+          throw "Release signature is not valid: $($sig.Status)"
+        }
+
     # Linux: package the onefile executable as an AppImage and a .deb
 
     - name: Cache AppImage tools
@@ -202,6 +267,9 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         path: artifacts
+        # Only the release builds: skip unsigned-* (the Windows exe before signing), which
+        # has the same file name and would otherwise land in SHA256SUMS
+        pattern: kvm-serial-*
 
     - name: Display structure of downloaded files
       run: ls -R artifacts

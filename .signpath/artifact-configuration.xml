@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Windows build.
+
+  SignPath reads its own copy of this file: after changing it, upload it to the SignPath
+  project (Artifact configurations) so the two stay the same. build-binaries.yml uploads the
+  exe with actions/upload-artifact, which zips it, so the root element is <zip-file>.
+
+  The version parameter comes from the workflow's signing request (pyproject.toml version,
+  e.g. 1.6.0rc2). product-name and product-version must match the version resource that
+  kvm-gui.spec embeds, or SignPath refuses to sign.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="KVM-Serial-*-Windows-x86_64.exe" product-name="KVM Serial" product-version="${version}">
+      <authenticode-sign description="KVM Serial" description-url="https://github.com/sjmf/kvm-serial" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

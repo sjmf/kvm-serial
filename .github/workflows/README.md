@@ -62,16 +62,20 @@ this README or `scripts/generate_docs_index.py`; manual dispatch
     |--------|----------|------|--------|
     | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
     | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
-    | `windows-latest` | Windows | x86_64 | `.exe` (onefile) |
+    | `windows-latest` | Windows | x86_64 | `.exe` (onefile, signed through SignPath) |
     | `ubuntu-latest` | Linux | x86_64 | `.AppImage`, `.deb` and `.rpm` |
 
     Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
-    Packaging steps then run only on their OS. Linux packaging is in `scripts/build-appimage.sh`,
-    `scripts/build-deb.sh` and `scripts/build-rpm.sh`.
+    Packaging steps then run only on their OS. On Windows, the exe is signed through SignPath
+    Foundation before it is uploaded: tag builds use the `release-signing` policy, which waits
+    for manual approval, and other builds use `test-signing`. These steps run only when the
+    `SIGNPATH_ORGANIZATION_ID` variable is set (see Code Signing Status in `docs/BUILD.md`).
+    Linux packaging is in `scripts/build-appimage.sh`, `scripts/build-deb.sh` and
+    `scripts/build-rpm.sh`.
 
 2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
     - Waits for every build to succeed
-    - Downloads all build artifacts
+    - Downloads the `kvm-serial-*` build artifacts (not the unsigned Windows exe)
     - Generates `SHA256SUMS` over them
     - Uploads to the GitHub release created by `release.yml`
 

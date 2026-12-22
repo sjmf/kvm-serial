@@ -171,13 +171,28 @@ Automated builds are handled by GitHub Actions:
 
 ### Code Signing Status
 
-- **macOS**: Ad-hoc signed in CI (sufficient for testing, not for distribution)
-- **Windows**: Not signed (users will see SmartScreen warnings)
+- **macOS**: Ad-hoc signed in CI (sufficient for testing, not for distribution). Distribution
+  signing and notarization need an Apple Developer ID ($99/year), which SignPath can't provide.
+- **Windows**: Authenticode-signed through [SignPath Foundation](https://signpath.org), which
+  provides free certificates to open source projects. The signature names SignPath Foundation as
+  publisher. See [Code signing policy](CODE_SIGNING.md).
 - **Linux**: AppImage format doesn't require signing
 
-For public distribution, proper code signing certificates are needed:
+Windows signing runs in `build-binaries.yml`, after PyInstaller:
 
-- macOS: Apple Developer ID ($99/year)
-- Windows: Code signing certificate (~$100-500/year)
+1. The unsigned exe is uploaded as the workflow artifact `unsigned-Windows-x86_64`.
+2. `signpath/github-action-submit-signing-request` submits it to SignPath, which signs it as
+   `.signpath/artifact-configuration.xml` describes. SignPath keeps its own copy of that file:
+   after changing it, upload the new version to the SignPath project.
+3. The signed exe replaces the unsigned one in `dist/`, and its signature is checked.
+
+Builds for a tag use the `release-signing` policy, which waits (up to an hour) for an approver to
+approve the request in SignPath. Builds without a tag use `test-signing`, which signs at once
+with a self-signed test certificate, so Windows won't trust those builds. The signing steps are
+skipped when the `SIGNPATH_ORGANIZATION_ID` repository variable isn't set, as in forks. They also
+need the `SIGNPATH_API_TOKEN` secret, the API token of the SignPath CI user.
+
+SignPath checks that the exe's product name is `KVM Serial` and its product version is the
+`pyproject.toml` version. `kvm-gui.spec` embeds both in the exe's version resource.
 
 See `.github/workflows/README.md` for detailed workflow documentation.
