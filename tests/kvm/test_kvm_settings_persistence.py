@@ -150,6 +150,79 @@ class TestKVMSettingsPersistence(
                     self.assertEqual(app.video_var, expected_index)
                     mock_set_camera.assert_called_with(cameras[expected_index])
 
+    def _make_named_cameras(self, ids, name="USB Video"):
+        """Create mock cameras that share one name but have distinct unique_ids."""
+        cameras = self.create_mock_cameras(len(ids))
+        for camera, uid in zip(cameras, ids):
+            camera.unique_id = uid
+            camera.__str__ = MagicMock(return_value=name)
+        return cameras
+
+    def test_load_settings_matches_video_device_by_id(self):
+        """The saved unique_id wins over the saved position, which can go stale."""
+        app = self.create_kvm_app()
+        cameras = self._make_named_cameras(["id-a", "id-b"])
+        app.video_devices = cameras
+        self._setup_mock_menus(app)
+        actions = [MagicMock(), MagicMock()]
+        app.video_device_menu.actions.return_value = actions
+
+        # Saved while id-b was at position 1; it has since moved to position 0.
+        cameras.reverse()
+        settings = self.create_test_settings({"video_device": "1", "video_device_id": "id-b"})
+
+        with (
+            patch("kvm_serial.kvm.settings_util.load_settings", return_value=settings),
+            self.patch_kvm_method(app, "_KVMQtGui__init_serial"),
+            patch.object(app, "_set_camera") as mock_set_camera,
+        ):
+            app._load_settings("test_config.ini")
+
+        self.assertEqual(app.video_var, 0)
+        self.assertEqual(app.video_device_var, "USB Video (1)")
+        mock_set_camera.assert_called_with(cameras[0])
+        actions[0].setChecked.assert_called_with(True)
+        actions[1].setChecked.assert_called_with(False)
+
+    def test_load_settings_falls_back_to_index_when_id_missing(self):
+        """An unknown or absent unique_id falls back to the saved position."""
+        app = self.create_kvm_app()
+        cameras = self._make_named_cameras(["id-a", "id-b"])
+        app.video_devices = cameras
+        self._setup_mock_menus(app)
+
+        for saved_id in ("id-gone", None):
+            with self.subTest(video_device_id=saved_id):
+                settings = self.create_test_settings({"video_device": "1"})
+                if saved_id is not None:
+                    settings["video_device_id"] = saved_id
+
+                with (
+                    patch("kvm_serial.kvm.settings_util.load_settings", return_value=settings),
+                    self.patch_kvm_method(app, "_KVMQtGui__init_serial"),
+                    patch.object(app, "_set_camera") as mock_set_camera,
+                ):
+                    app._load_settings("test_config.ini")
+
+                self.assertEqual(app.video_var, 1)
+                mock_set_camera.assert_called_with(cameras[1])
+
+    def test_save_settings_writes_video_device_id(self):
+        """The active camera's unique_id is saved alongside its position."""
+        app = self.create_kvm_app()
+        app.video_devices = self._make_named_cameras(["id-a", "id-b"])
+        app.video_var = 1
+
+        with (
+            patch("kvm_serial.kvm.settings_util.save_settings") as mock_save,
+            patch("kvm_serial.kvm.QMessageBox.information"),
+        ):
+            app._save_settings()
+
+        saved = mock_save.call_args.args[2]
+        self.assertEqual(saved["video_device"], "1")
+        self.assertEqual(saved["video_device_id"], "id-b")
+
     def test_save_settings_success(self):
         """Test successful settings saving."""
         app = self.create_kvm_app()
@@ -164,6 +237,7 @@ class TestKVMSettingsPersistence(
         expected_settings = {
             "serial_port": "/dev/ttyUSB1",
             "video_device": "2",
+            "video_device_id": "",
             "baud_rate": "115200",
             "resolution": "",
             "windowed": "True",
