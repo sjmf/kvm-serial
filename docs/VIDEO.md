@@ -99,8 +99,9 @@ menus, resolves the settings path, then schedules `_load_settings()` 10 ms later
 
 Actual camera opening is deferred to `_load_settings()`, which is the single
 source of truth for applying the saved camera choice and saved resolution.
-`_load_settings()` sets `video_var` to the saved index, loads `resolution_var`
-from settings, then calls `_populate_resolution_menu()` for the active device.
+`_load_settings()` sets `video_var` to the camera whose `unique_id` matches the
+saved `video_device_id`, or, when none matches (or the settings file predates it),
+to the saved `video_device` position. It then loads `resolution_var` from settings, then calls `_populate_resolution_menu()` for the active device.
 That rebuilds the resolution menu and, when the device supports the saved
 resolution, opens the camera at it in a single `_set_camera(...)` call. When no
 resolution is saved, or the device doesn't support it,
@@ -111,6 +112,25 @@ and `_load_settings()` then opens the camera at its default resolution.
 (`_refresh_video_devices()`). If the active camera is still present, matched by
 `unique_id`, it keeps streaming and only its position in the list is updated.
 Otherwise the first camera found is opened, or video stops if there are none.
+
+### Telling devices apart
+
+Positions aren't stable between launches: on macOS, opening a camera moves it to
+the front of `QCameraInfo.availableCameras()`, and on Linux the order follows the
+order devices were plugged in. So the GUI remembers a camera by
+`CameraProperties.unique_id`, from `stable_device_id()` in
+[kvm_serial/backend/video.py](https://github.com/sjmf/kvm-serial/blob/main/kvm_serial/backend/video.py):
+
+| Platform | `unique_id` | Stays with the device? |
+|---|---|---|
+| macOS | AVFoundation `uniqueID`, from `QCameraInfo.deviceName()` | Yes |
+| Windows | DirectShow PnP path, from `QCameraInfo.deviceName()` | Yes, while it's in the same USB port |
+| Linux | The `/dev/v4l/by-path/` link for the `/dev/videoN` node (the node itself if there is no link) | Yes, while it's in the same port |
+
+Menu checkmarks go by position in the current list, not by label. Devices that
+report the same name are numbered in the menu and status bar by list order, e.g.
+"USB Video (1)" and "USB Video (2)" (`camera_labels()`), so the numbers can change
+between launches when the order does.
 
 ## Opening and Switching Cameras
 
