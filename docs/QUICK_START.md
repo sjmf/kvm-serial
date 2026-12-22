@@ -77,24 +77,24 @@ See [INSTALLATION.md](INSTALLATION.md) for detailed driver download links and in
 1. Plug the **USB-A (HID) end** of the CH9329 cable into the **target machine**.
 2. Plug the **serial end** (or USB-to-UART adapter) into your **host machine**.
 3. Verify a serial port appears on the host:
-   - macOS/Linux: `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - Windows: `COM3`, `COM4`, etc.
+    - macOS/Linux: `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - Windows: `COM3`, `COM4`, etc.
 
 > **Wiring note (DIY modules only):** Connect only TX, RX, and GND between the UART adapter and the CH9329. Do not connect 5 V / VCC — the chip is powered by the target's USB port.
 
 ### CH9350L (more capable, needs dipswitch setup)
 
 1. Set the dipswitches on the CH9350L board before connecting:
-   - **SEL = 0** (OFF) — configures the module as Upper Computer (UC); kvm-serial emulates the Lower Computer (LC) module.
-   - **S0/S1** — select the working state. State 3 is recommended (see table below).
-   - **BA0/BA1 = 1/1** — baud rate 115200 (default out of the box).
+    - **SEL = 0** (OFF) — configures the module as Upper Computer (UC); kvm-serial emulates the Lower Computer (LC) module.
+    - **S0/S1** — select the working state. State 3 is recommended (see table below).
+    - **BA0/BA1 = 1/1** — baud rate 115200 (default out of the box).
 
-   | S0 | S1 | State | Use case |
-   |----|----|-------|----------|
-   | HIGH | HIGH | 0/1 | Full descriptor handshake |
-   | LOW | HIGH | 2 | Legacy BIOS/UEFI CSM (relative mouse) |
-   | **HIGH** | **LOW** | **3** | **Desktop OS (absolute mouse) — recommended** |
-   | LOW | LOW | 4 | Multi-monitor (HID Digitizers) |
+    | S0 | S1 | State | Use case |
+    |----|----|-------|----------|
+    | HIGH | HIGH | 0/1 | Full descriptor handshake |
+    | LOW | HIGH | 2 | Legacy BIOS/UEFI CSM (relative mouse) |
+    | **HIGH** | **LOW** | **3** | **Desktop OS (absolute mouse) — recommended** |
+    | LOW | LOW | 4 | Multi-monitor (HID Digitizers) |
 
 2. Connect the UC's **USB-A connector** to the **target machine**.
 3. Wire the UC's serial header to your host via a 3.3 V USB-to-UART adapter (TX→RX, RX→TX, GND→GND).
@@ -113,11 +113,25 @@ python -m kvm_serial
 ```
 
 1. The app auto-enumerates serial ports and video devices.
-2. Open **File → Connect** and select your serial port, then click **Connect**.
-3. (Optional) Select the video capture card under **Options → Camera**.
-4. For CH9350L: open **Options → Protocol** and select the matching CH9350L state, then **Options → Baud → 115200**.
+2. Select your serial port under **Options → Serial Port**. The app connects as soon as you choose it.
+3. (Optional) Select the video capture card under **Options → Video Device**.
+4. For CH9350L: open **Options → Protocol** and select the matching CH9350L state, then **Options → Baud Rate → 115200**.
 5. Click in the video window — your keyboard and mouse are now forwarded to the remote machine.
 6. Use **File → Save Configuration** to persist your settings.
+
+Settings are saved to `kvm_settings.ini` in your per-user config directory:
+
+| Platform | Location |
+|----------|----------|
+| Linux | `~/.config/kvm-serial/` (or `$XDG_CONFIG_HOME/kvm-serial/`) |
+| macOS | `~/Library/Preferences/kvm-serial/` |
+| Windows | `%LOCALAPPDATA%\kvm-serial\` |
+
+Your answer to the first-launch "Check for updates?" prompt is saved to the same file, in its own
+`[Updates]` section, as soon as you choose. See [Checking for updates](UPDATES.md).
+
+To use a different file, set `KVM_SERIAL_CONFIG` to its path. Versions before 1.6.0 saved
+`.kvm_settings.ini` in the directory the app was started from, and it isn't read any more.
 
 ---
 
@@ -145,24 +159,27 @@ python -m kvm_serial.control COM3
 python -m kvm_serial.control --help
 ```
 
-The default keyboard capture mode is `curses` (keyboard-only) or `pynput` (when mouse is enabled). See [MODES.md](MODES.md) for a full comparison if you need to change this.
+The default keyboard capture mode is `curses` on Linux and macOS and `pynput` on Windows, whether or not `--mouse` is given. See [MODES.md](MODES.md) for a full comparison if you need to change this.
 
 ---
 
 ## Troubleshooting
 
 **No serial ports listed**
+
 - Check the driver is installed (see Step 2).
 - Linux: ensure you are in the `dialout` group and have logged out and back in.
 - Confirm the USB-A HID end is in the **target** machine, not the host. The host needs to talk to the **serial** end of the cable.
 - Try unplugging and reconnecting the device!
 
 **No keyboard/mouse response on the target**
+
 - CH9350L: verify SEL = 0 and S0/S1 match your selected state. Power-cycle the board after changing dipswitches.
 - CH9350L: confirm baud rate matches the BA0/BA1 dipswitch setting (default 115200).
 - Try a different USB port on the target.
 
 **Input not captured on the host (macOS)**
+
 - `pynput` mode requires **Input Monitoring** permission: System Settings > Privacy & Security > Input Monitoring.
 - Alternatively, use `--mode curses` or `--mode tty`.
 

@@ -7,7 +7,7 @@ This document provides quick reference for building executables locally.
 - Python 3.10+
 - All dependencies from `requirements.txt` installed
 - Development dependencies (includes PyInstaller):
-  - Using pip: `pip install -e ".[dev]"`
+    - Using pip: `pip install -e ".[dev]"`
 
 ## Building Locally
 
@@ -92,17 +92,17 @@ chmod +x dist/kvm-gui
 The build is configured in `kvm-gui.spec`:
 
 - **Build mode**:
-  - macOS: onedir mode (required for PyInstaller 7.0+)
-  - Windows/Linux: onefile mode for simpler distribution
+    - macOS: onedir mode (required for PyInstaller 7.0+)
+    - Windows/Linux: onefile mode for simpler distribution
 - **Icons**: Platform-specific icons from `assets/` directory
-- **Hidden imports**: Explicitly includes PyQt5, OpenCV, serial, pynput
+- **Hidden imports**: Explicitly includes PyQt5 (with QtMultimedia), serial, pynput, screeninfo, toml, truststore and the `kvm_serial` modules
 - **Excludes**: Removes tkinter, matplotlib, scipy, pandas to reduce size
 - **Console**: Disabled (GUI application)
 - **macOS**:
-  - Creates .app bundle with Info.plist for camera/input permissions
-  - Includes entitlements file (`assets/entitlements.plist`) for:
-    - Camera access
-    - PyInstaller runtime compatibility (JIT, unsigned memory, library loading)
+    - Creates .app bundle with Info.plist for camera/input permissions
+    - Includes entitlements file (`assets/entitlements.plist`) for:
+        - Camera access
+        - PyInstaller runtime compatibility (JIT, unsigned memory, library loading)
 
 ## Troubleshooting
 
@@ -130,16 +130,16 @@ If the macOS app hangs when requesting camera access:
 1. The app likely wasn't code signed with entitlements
 2. Rebuild and sign the app:
 
-   ```bash
-   pyinstaller kvm-gui.spec
-   codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
-   ```
+    ```bash
+    pyinstaller kvm-gui.spec
+    codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"
+    ```
 
 3. If permissions were previously denied, reset them:
 
-   ```bash
-   tccutil reset Camera dev.finnigan.kvm-serial
-   ```
+    ```bash
+    tccutil reset Camera dev.finnigan.kvm-serial
+    ```
 
 **Why this happens:** macOS requires apps to be code signed (even with ad-hoc signatures) to properly handle permission dialogs. Without signing, the permission callback system can fail, causing hangs.
 
@@ -147,8 +147,7 @@ If the macOS app hangs when requesting camera access:
 
 The one-file executable will be 150-300MB due to:
 
-- PyQt5 (GUI framework)
-- OpenCV (video capture)
+- PyQt5 (GUI framework, and QtMultimedia for video capture)
 - Python runtime
 
 This is normal for PyInstaller builds with these dependencies.
@@ -160,11 +159,15 @@ Automated builds are handled by GitHub Actions:
 - Workflow: `.github/workflows/build-binaries.yml`
 - Triggers: On version tags (`v*`) or manual dispatch
 - Platforms: macOS, Windows, and Linux
-- Build artifacts:
-  - macOS: `KVM-Serial-{version}-macOS.zip` and `.dmg` (ad-hoc signed)
-  - Windows: `KVM-Serial-{version}-Windows.zip`
-  - Linux: `KVM-Serial-{version}-x86_64.AppImage`
+- Build artifacts, named `KVM-Serial-{version}-{platform}-{arch}.{ext}`:
+    - macOS: `KVM-Serial-{version}-macOS-arm64.dmg` and `KVM-Serial-{version}-macOS-x86_64.dmg` (ad-hoc signed)
+    - Windows: `KVM-Serial-{version}-Windows-x86_64.exe`
+    - Linux: `KVM-Serial-{version}-Linux-x86_64.AppImage`, `.deb` and `.rpm`
+    - `SHA256SUMS`: checksums of the files above
 - Artifacts: Automatically attached to GitHub releases
+- The in-app update checker builds the file name it expects from this naming format, so
+  installed copies rely on it: don't rename the assets (see the comment at the top of
+  `build-binaries.yml`)
 
 ### Code Signing Status
 

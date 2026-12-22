@@ -235,7 +235,10 @@ class TestKVMDeviceManagement(
         ):
             app._KVMQtGui__init_serial()
 
-            mock_serial_class.assert_called_once_with("/dev/ttyUSB0", 9600)
+            # A write timeout stops a write nothing reads from freezing the GUI thread.
+            mock_serial_class.assert_called_once_with(
+                "/dev/ttyUSB0", 9600, write_timeout=self.kvm_module.WRITE_TIMEOUT_S
+            )
             self.assertEqual(app.serial_port, mock_serial_instance)
             mock_qtop.assert_called_once_with(mock_serial_instance, layout="en_GB")
             mock_mouseop.assert_called_once_with(mock_serial_instance)
@@ -721,6 +724,46 @@ class TestKVMDeviceRefresh(
         self.assertEqual(actions[-1].text(), "Refresh Devices")
         self.assertFalse(actions[-1]._checkable)
         actions[-1].triggered.connect.assert_called_once_with(app._refresh_video_devices)
+
+    def test_video_device_menu_numbers_duplicate_names(self):
+        app = self.create_kvm_app()
+        app.video_devices = self._make_cameras(["a", "b", "c"])
+        for camera in app.video_devices[:2]:
+            camera.__str__ = MagicMock(return_value="USB Video")
+        app.video_var = 1
+        app.video_device_menu = self._make_tracking_menu()
+
+        with patch("kvm_serial.kvm.QAction", side_effect=_FakeQAction):
+            app._populate_video_device_menu()
+
+        actions = app.video_device_menu.actions()
+        self.assertEqual(
+            [a.text() for a in actions[:3]], ["USB Video (1)", "USB Video (2)", "Camera c"]
+        )
+
+    def test_selecting_one_of_duplicate_names_checks_only_it(self):
+        """Two devices named "USB Video": choosing the second checks only that entry."""
+        app = self.create_kvm_app()
+        app.video_devices = self._make_cameras(["a", "b"])
+        for camera in app.video_devices:
+            camera.__str__ = MagicMock(return_value="USB Video")
+        app.video_var = 0
+        app.video_device_menu = self._make_tracking_menu()
+
+        with (
+            patch("kvm_serial.kvm.QAction", side_effect=_FakeQAction),
+            self.patch_kvm_method(app, "_set_camera") as mock_set_camera,
+            self.patch_kvm_method(app, "_populate_resolution_menu"),
+        ):
+            app._populate_video_device_menu()
+            actions = app.video_device_menu.actions()
+            # Click the second entry through the slot the menu connected to it.
+            slot = actions[1].triggered.connect.call_args.args[0]
+            slot(False)
+
+        self.assertEqual([a.isChecked() for a in actions], [False, True, False, False])
+        self.assert_video_device_selection(app, 1, "USB Video (2)")
+        mock_set_camera.assert_called_once_with(app.video_devices[1])
 
     def test_video_device_menu_refresh_action_present_when_no_cameras(self):
         app = self.create_kvm_app()

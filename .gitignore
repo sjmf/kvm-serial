@@ -25,6 +25,7 @@ uv.lock
 site/
 docs/index.md
 docs/CONTRIBUTING.md
+docs/workflows.md
 
 # Icon generation intermediate files
 assets/icon.iconset/

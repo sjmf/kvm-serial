@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from kvm_serial.utils.ch9329 import CH9329Comm
 
 from tests._utilities import MockSerial, mock_serial
@@ -143,3 +143,17 @@ class TestCH9329Comm:
         with pytest.raises(ValueError) as exc_info:
             dc.send(char_to_send, head=char_to_send)
             assert "CH9329 packet header MUST have" in str(exc_info.value)
+
+    def test_writes_hold_the_tx_lock(self):
+        """Each packet is written while holding the lock, so writes from the
+        keyboard and mouse threads can't overlap."""
+        port = MagicMock()
+        dc = CH9329Comm(port)
+        held = []
+        port.write.side_effect = lambda packet: held.append(dc._tx_lock.locked())
+
+        dc.send_mouse_relative(0, 1, 1)
+        dc.send_scancode(bytes(8))
+
+        assert held == [True, True]
+        assert not dc._tx_lock.locked()

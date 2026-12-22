@@ -121,7 +121,7 @@ and which UART frame format is used.
 | 1 | 1 | 115200 (default) |
 
 CH9350L defaults to **115200 bps**. You will need to select the correct baud rate for the hardware
-in the `baud` menu in kvm-serial.
+under **Options → Baud Rate** in kvm-serial.
 
 ---
 
@@ -130,22 +130,22 @@ in the `baud` menu in kvm-serial.
 1. Set the dipswitch **SEL = 0** (UC mode) and choose a working state (S0/S1).
 2. Connect the UC module's USB-A connector to the **target machine**.
 3. Connect the UC module's serial/UART header to your **host machine** via a 3.3 V USB-to-UART
-   adapter (e.g. CP2102, CH340):
+    adapter (e.g. CP2102, CH340):
 
-   ```text
-   Host PC (USB) ──► USB-to-UART adapter (3.3 V TTL)
-                     │
-                     │ TX ──► RX  ┐
-                     │ RX ◄── TX  ├─ CH9350L UC module
-                     │ GND ── GND ┘
-                     │
-                     ▼
-              USB-A (target PC)
-   ```
+    ```text
+    Host PC (USB) ──► USB-to-UART adapter (3.3 V TTL)
+                      │
+                      │ TX ──► RX  ┐
+                      │ RX ◄── TX  ├─ CH9350L UC module
+                      │ GND ── GND ┘
+                      │
+                      ▼
+               USB-A (target PC)
+    ```
 
 4. Verify the serial port appears on the host:
-   - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
+    - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
 
 5. On the target machine, the UC should enumerate as a USB keyboard + mouse device.
 
@@ -197,12 +197,13 @@ For most users, **TTL UART is sufficient and requires no additional hardware**.
 ## GUI Usage
 
 1. Launch the GUI (`python -m kvm_serial` or the packaged executable).
-2. Open **Options → Protocol** and select a CH9350L option.
-   * **CH9350L (state 3, absolute mouse)** is recommended for GUI usage.
-   * Ensure the dipswitches on your hardware match the selected option.
-3. Open **Options → Baud** and select **115200** as the default for this chip.
-4. kvm-serial will automatically perform any startup handshake and begin forwarding keyboard and mouse input.
-5. Open **File → Save Configuration** to persist this configuration across restarts.
+2. Select your serial port under **Options → Serial Port**.
+3. Open **Options → Protocol** and select a CH9350L option.
+    * **CH9350L (state 3, abs mouse)** is recommended for GUI usage.
+    * Ensure the dipswitches on your hardware match the selected option.
+4. Open **Options → Baud Rate** and select **115200** as the default for this chip.
+5. kvm-serial will automatically perform any startup handshake and begin forwarding keyboard and mouse input.
+6. Open **File → Save Configuration** to persist this configuration across restarts.
 
 The GUI will indicate the connection state. For state 0/1, a descriptor handshake occurs on
 first connect; for states 2/3/4 the UC accepts input frames immediately after the startup
@@ -216,7 +217,7 @@ target machine. If input does not work after a few seconds, see
 
 ## Headless / CLI Usage
 
-Use `kvm_serial.control` with the `--ch9350` flag:
+Use `kvm_serial.control` with the `--ch9350` flag. `--ch9350-state` selects the working state, and defaults to state 2 when omitted:
 
 ```bash
 # CH9350L in state 3 (absolute mouse — recommended for desktop use)
@@ -225,8 +226,8 @@ python -m kvm_serial.control --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
 # CH9350L in state 2 (relative mouse — for BIOS/UEFI use)
 python -m kvm_serial.control --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
 
-# CH9350L in default state (0/1 — descriptor handshake, relative mouse only)
-python -m kvm_serial.control --ch9350 /dev/cu.usbserial-XXXX
+# CH9350L in state 0/1 (descriptor handshake, relative mouse only)
+python -m kvm_serial.control --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
 
 # With mouse capture
 python -m kvm_serial.control --ch9350 --ch9350-state 3 --mouse /dev/cu.usbserial-XXXX

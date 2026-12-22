@@ -70,10 +70,10 @@ The CH9329 operates at 3.3 V or 5 V TTL. Default baud rate is **9600 bps**; the 
 1. Connect the CH9329 module/cable to the **target machine** via USB.
 2. Connect the serial end (or USB-to-UART adapter) to your **host machine** via USB.
 3. Verify the device appears as a serial port on the host:
-   - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
-   - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
+    - **macOS/Linux:** `/dev/cu.usbserial-XXXX` or `/dev/ttyUSB0`
+    - **Windows:** `COM3`, `COM4`, etc. (check Device Manager → Ports)
 4. On the target machine, the CH9329 should enumerate as a USB keyboard + mouse. No drivers
-   are needed on the target side.
+    are needed on the target side.
 
 > **Driver installation:** If the serial port does not appear on your host, you may need to install
 > a USB-to-UART driver. See [INSTALLATION.md](INSTALLATION.md) for platform-specific instructions.
@@ -85,9 +85,9 @@ The CH9329 operates at 3.3 V or 5 V TTL. Default baud rate is **9600 bps**; the 
 No special configuration is needed for CH9329 — it is the default protocol.
 
 1. Launch the GUI (`python -m kvm_serial` or the packaged executable).
-2. Open **File → Connect** (or the connection toolbar).
-3. Select your serial port from the drop-down list and click **Connect**.
-4. If using a video capture card, select the camera under **Options → Camera**.
+2. Select your serial port under **Options → Serial Port**. The app connects as soon as you choose it.
+3. If the chip isn't at its default 9600 baud, select its rate under **Options → Baud Rate**.
+4. If using a video capture card, select it under **Options → Video Device**.
 5. The app will begin forwarding your keyboard and mouse input to the remote machine.
 
 The GUI detects CH9329 automatically; no additional menu options are required.
@@ -169,7 +169,7 @@ See [MODES.md](MODES.md) for a full comparison of capture modes and their trade-
 
 - CH9329 uses a 12-bit absolute coordinate space (0–4095 × 0–4095).
 - kvm-serial maps screen/scene coordinates to this range automatically in the GUI.
-- In headless mode, absolute mouse is sent when `--mouse` is active.
+- In headless mode with `--mouse`, Windows sends relative motion and other platforms send absolute positions. On Windows, `--mouse-mode absolute` sends absolute positions instead.
 
 ---
 

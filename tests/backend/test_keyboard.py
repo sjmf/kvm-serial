@@ -132,6 +132,21 @@ class TestKeyboard:
             assert listener.running == False
             mock_thread.reset_mock()
 
+    def test_stop_before_start(self, patch_isinstance_for_serial, mock_serial):
+        """
+        stop() on a listener that never started doesn't raise. In control, the
+        mouse listener is started first; if it fails, the keyboard listener is
+        stopped without having started.
+        """
+        from kvm_serial.backend.keyboard import KeyboardListener
+
+        listener = KeyboardListener(mock_serial)
+
+        listener.stop()  # a real, unstarted thread
+
+        assert listener.running is False
+        assert not listener.thread.is_alive()
+
     def test_keyboard_listener(self, patch_isinstance_for_serial, mock_serial):
         """
         Test KeyboardListener __init__ handles all codepaths for serial_port and mode.

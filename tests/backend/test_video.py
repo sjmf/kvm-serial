@@ -290,6 +290,87 @@ class TestWaitForLoaded:
         timer.timeout.connect.assert_called_once_with(loop.quit)
 
 
+class TestCameraLabels:
+    def test_unique_names_unchanged(self):
+        from kvm_serial.backend.video import camera_labels
+
+        assert camera_labels(["FaceTime HD Camera", "USB Video"]) == [
+            "FaceTime HD Camera",
+            "USB Video",
+        ]
+
+    def test_shared_names_numbered_in_list_order(self):
+        from kvm_serial.backend.video import camera_labels
+
+        assert camera_labels(["USB Video", "FaceTime HD Camera", "USB Video"]) == [
+            "USB Video (1)",
+            "FaceTime HD Camera",
+            "USB Video (2)",
+        ]
+
+    def test_empty(self):
+        from kvm_serial.backend.video import camera_labels
+
+        assert camera_labels([]) == []
+
+
+class TestStableDeviceId:
+    @pytest.fixture
+    def v4l(self, tmp_path, monkeypatch):
+        """A fake /dev with video0/video1 nodes and a by-path dir, on Linux."""
+        from kvm_serial.backend import video as video_mod
+
+        dev = tmp_path / "dev"
+        by_path = dev / "v4l" / "by-path"
+        by_path.mkdir(parents=True)
+        for node in ("video0", "video1"):
+            (dev / node).touch()
+        monkeypatch.setattr(video_mod, "V4L_BY_PATH_DIR", str(by_path))
+        monkeypatch.setattr(video_mod.sys, "platform", "linux")
+        return dev, by_path
+
+    def test_linux_maps_node_to_by_path_name(self, v4l):
+        from kvm_serial.backend.video import stable_device_id
+
+        dev, by_path = v4l
+        (by_path / "pci-0000:00:14.0-usb-0:1:1.0-video-index0").symlink_to(dev / "video0")
+        (by_path / "pci-0000:00:14.0-usb-0:2:1.0-video-index0").symlink_to(dev / "video1")
+
+        assert stable_device_id(str(dev / "video1")) == str(
+            by_path / "pci-0000:00:14.0-usb-0:2:1.0-video-index0"
+        )
+
+    def test_linux_picks_first_sorted_link_when_several(self, v4l):
+        from kvm_serial.backend.video import stable_device_id
+
+        dev, by_path = v4l
+        (by_path / "pci-0000:00:14.0-usbv2-0:1:1.0-video-index0").symlink_to(dev / "video0")
+        (by_path / "pci-0000:00:14.0-usb-0:1:1.0-video-index0").symlink_to(dev / "video0")
+
+        assert stable_device_id(str(dev / "video0")) == str(
+            by_path / "pci-0000:00:14.0-usb-0:1:1.0-video-index0"
+        )
+
+    def test_linux_falls_back_without_matching_link(self, v4l):
+        from kvm_serial.backend.video import stable_device_id
+
+        dev, _ = v4l
+        assert stable_device_id(str(dev / "video0")) == str(dev / "video0")
+
+    def test_linux_falls_back_without_by_path_dir(self, v4l, monkeypatch):
+        from kvm_serial.backend import video as video_mod
+
+        dev, _ = v4l
+        monkeypatch.setattr(video_mod, "V4L_BY_PATH_DIR", str(dev / "missing"))
+        assert video_mod.stable_device_id(str(dev / "video0")) == str(dev / "video0")
+
+    def test_other_platforms_unchanged(self, monkeypatch):
+        from kvm_serial.backend import video as video_mod
+
+        monkeypatch.setattr(video_mod.sys, "platform", "darwin")
+        assert video_mod.stable_device_id("0x1140000534d2109") == "0x1140000534d2109"
+
+
 class TestCaptureDeviceShim:
     """CaptureDevice is retained as a back-compat namespace exposing getCameras()."""
 

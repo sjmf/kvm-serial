@@ -37,19 +37,19 @@ Most CH9329 devices use a USB to UART bridge chip to communicate with your compu
 **Common USB to UART Bridge Chips**:
 
 1. **Silicon Labs CP210x** (CP2102, CP2104, CP2105, etc.)
-   - **Download**: [CP210x USB to UART Bridge VCP Drivers](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
-   - **Recommended Version**: CP210x Windows Drivers v6.7.6 (Released 9/3/2020) or later
+    - **Download**: [CP210x USB to UART Bridge VCP Drivers](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
+    - **Recommended Version**: CP210x Windows Drivers v6.7.6 (Released 9/3/2020) or later
 
 2. **FTDI** (FT232, FT234X, FT4232H, etc.)
-   - **Download**: [FTDI VCP Drivers](https://ftdichip.com/drivers/vcp-drivers/)
+    - **Download**: [FTDI VCP Drivers](https://ftdichip.com/drivers/vcp-drivers/)
 
 3. **Prolific PL2303**
-   - The Prolific product page for the PL2303 has gone. An alternative is available at: [Plugable USB Serial Adapter Drivers](https://plugable.com/pages/prolific-drivers)
-   - Alternately, a GitHub repo with Windows 11-compatible PL2303 drivers is available at [theAmberLion/Prolific](https://github.com/theAmberLion/Prolific).
+    - The Prolific product page for the PL2303 has gone. An alternative is available at: [Plugable USB Serial Adapter Drivers](https://plugable.com/pages/prolific-drivers)
+    - Alternately, a GitHub repo with Windows 11-compatible PL2303 drivers is available at [theAmberLion/Prolific](https://github.com/theAmberLion/Prolific).
 
 4. **WCH CH340/CH341**
-   - **Download**: [WCH CH340 Drivers](http://www.wch-ic.com/downloads/CH341SER_ZIP.html)
-   - **Note**: Windows 10/11 often include these drivers automatically
+    - **Download**: [WCH CH340 Drivers](http://www.wch-ic.com/downloads/CH341SER_ZIP.html)
+    - **Note**: Windows 10/11 often include these drivers automatically
 
 **Installation Steps**:
 
@@ -57,9 +57,9 @@ Most CH9329 devices use a USB to UART bridge chip to communicate with your compu
 2. Extract and run the installer
 3. Connect your CH9329 device via USB
 4. Verify installation:
-   - Open Device Manager (Win + X → Device Manager)
-   - Look under "Ports (COM & LPT)" for your device
-   - Note the COM port number (e.g., COM3, COM4)
+    - Open Device Manager (Win + X → Device Manager)
+    - Look under "Ports (COM & LPT)" for your device
+    - Note the COM port number (e.g., COM3, COM4)
 
 ### Windows Permissions
 
@@ -137,19 +137,39 @@ If the driver isn't loaded, it should automatically load when you connect the de
 
 ### Debian package (Ubuntu/Debian)
 
-Each [release](https://github.com/sjmf/kvm-serial/releases/latest/) includes a `.deb` for amd64. Installing it with `apt` also pulls in the GStreamer and system libraries listed below, so you can skip the next section:
+Each [release](https://github.com/sjmf/kvm-serial/releases/latest/) includes a `.deb` for x86_64 (Debian's amd64). Installing it with `apt` also pulls in the GStreamer and system libraries listed below, so you can skip the next section:
 
 ```bash
-sudo apt install ./KVM-Serial-v*-amd64.deb
+sudo apt install ./KVM-Serial-v*-Linux-x86_64.deb
 ```
+
+Releases before v1.6.0 named this file `KVM-Serial-v*-amd64.deb`.
 
 This installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
 
+### RPM package (Fedora/openSUSE)
+
+From v1.6.0, each release also includes an `.rpm` for x86_64. Installing it with `dnf` (or `zypper` on openSUSE) pulls in GStreamer and the other system libraries, so you can skip the next section:
+
+```bash
+sudo dnf install ./KVM-Serial-v*-Linux-x86_64.rpm
+```
+
+Like the `.deb`, it installs `kvm-gui` to `/usr/bin` and adds a "KVM Serial" entry to the desktop application menu. You still need the [user permissions](#user-permissions) below.
+
+### Verifying downloads
+
+Each release from v1.6.0 includes a `SHA256SUMS` file. To check a download, put it in the same folder and run:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
 ### System Dependencies
 
-Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` installs them automatically.
+Install required system libraries for PyQt5 and QtMultimedia. These are needed when running from source or the AppImage; the `.deb` and `.rpm` install them automatically.
 
-On Linux, Qt5 captures video through GStreamer. Its `camerabin` element (in the "bad" plugin set) and `v4l2src` (in the "good" set) are both required. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
+On Linux, Qt5 captures video through GStreamer. Its `camerabin` element and `v4l2src` (in the "good" plugin set) are both required. `camerabin` is in the "bad" set up to Ubuntu 24.04, and in `gstreamer1.0-plugins-extra` from Ubuntu 26.04: on 26.04, install that instead of `gstreamer1.0-plugins-bad` below. If `camerabin` is missing, capture devices still appear in the Video Device menu but never open, and Qt logs "the 'camerabin' plugin is missing" to the console.
 
 **Ubuntu/Debian**:
 

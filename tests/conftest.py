@@ -59,6 +59,17 @@ def pytest_configure(config):
     import kvm_serial.backend.implementations.pyusbop  # noqa: F401
 
 
+def pytest_collection_modifyitems(config, items):
+    """Skip tests marked `windows` off Windows: they call real Win32 APIs.
+    The Windows CI job runs only these, with `-m windows`."""
+    if sys.platform == "win32":
+        return
+    skip = pytest.mark.skip(reason="needs Windows")
+    for item in items:
+        if "windows" in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture
 def _datacomm_manager():
     """
