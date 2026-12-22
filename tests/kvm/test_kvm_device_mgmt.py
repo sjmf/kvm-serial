@@ -235,7 +235,10 @@ class TestKVMDeviceManagement(
         ):
             app._KVMQtGui__init_serial()
 
-            mock_serial_class.assert_called_once_with("/dev/ttyUSB0", 9600)
+            # A write timeout stops a write nothing reads from freezing the GUI thread.
+            mock_serial_class.assert_called_once_with(
+                "/dev/ttyUSB0", 9600, write_timeout=self.kvm_module.WRITE_TIMEOUT_S
+            )
             self.assertEqual(app.serial_port, mock_serial_instance)
             mock_qtop.assert_called_once_with(mock_serial_instance, layout="en_GB")
             mock_mouseop.assert_called_once_with(mock_serial_instance)

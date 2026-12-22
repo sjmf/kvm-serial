@@ -142,6 +142,44 @@ class TestKVMEventHandling(
         self.assertEqual(app.pos_x, 100)
         self.assertEqual(app.pos_y, 100)
 
+    def assert_serial_disconnected(self, app):
+        """Assert a serial write error left the app with no port or input ops."""
+        self.assertIsNone(app.serial_port)
+        self.assertIsNone(app.keyboard_op)
+        self.assertIsNone(app.mouse_op)
+
+    def _connect_failing_mouse(self, app):
+        """Connect app to a mouse whose writes time out, as on a port nothing reads."""
+        mock_mouse_op = MagicMock()
+        mock_mouse_op.on_move.side_effect = SerialException("Write timeout")
+        app.mouse_op = mock_mouse_op
+        app.keyboard_op = MagicMock()
+        app.serial_port = self.create_mock_serial_instance()
+        app._camera_resolution = MagicMock(return_value=(1280, 720))
+        return mock_mouse_op
+
+    def test_mouse_serial_write_error_disconnects(self):
+        """A failed mouse write shows an error and disconnects, without quitting."""
+        app = self.create_kvm_app()
+        self._connect_failing_mouse(app)
+
+        with patch("kvm_serial.kvm.QMessageBox.critical") as mock_critical:
+            app._on_mouse_move(100, 100)
+
+        self.assert_error_handling(mock_critical)
+        self.assert_serial_disconnected(app)
+
+    def test_mouse_move_after_write_error_sends_nothing(self):
+        """Once disconnected, further mouse moves don't write or show more errors."""
+        app = self.create_kvm_app()
+        failing_mouse_op = self._connect_failing_mouse(app)
+        with patch("kvm_serial.kvm.QMessageBox.critical") as mock_critical:
+            app._on_mouse_move(100, 100)
+            app._on_mouse_move(101, 101)
+
+        self.assertEqual(failing_mouse_op.on_move.call_count, 1)
+        self.assert_error_handling(mock_critical)
+
     def test_mouse_wheel_event_handling(self):
         """Test mouse wheel scroll event processing."""
         app = self.create_kvm_app()
@@ -281,9 +319,11 @@ class TestKVMEventHandling(
         ):
             app.keyPressEvent(mock_event)
 
-            # Should show error and quit
-            mock_critical.assert_called_once()
-            mock_quit.assert_called_once()
+            # Should show the error once and disconnect, but keep the app running
+            # so another serial port can be chosen.
+            self.assert_error_handling(mock_critical)
+            mock_quit.assert_not_called()
+            self.assert_serial_disconnected(app)
 
     def test_window_focus_events(self):
         """Test window focus in/out event handling."""
@@ -440,14 +480,16 @@ class TestKVMEventHandling(
         mock_event.key.return_value = Qt.Key.Key_A
 
         with (
-            patch("kvm_serial.kvm.QMessageBox.critical"),
+            patch("kvm_serial.kvm.QMessageBox.critical") as mock_critical,
             patch.object(app, "_on_quit") as mock_quit,
             patch("kvm_serial.kvm.QMainWindow.keyReleaseEvent"),
         ):
             app.keyReleaseEvent(mock_event)
 
-            # Should trigger quit on serial error
-            mock_quit.assert_called_once()
+            # Should disconnect on serial error rather than quit
+            self.assert_error_handling(mock_critical)
+            mock_quit.assert_not_called()
+            self.assert_serial_disconnected(app)
 
     def test_focus_management_state_consistency(self):
         """Test focus management maintains consistent state."""
