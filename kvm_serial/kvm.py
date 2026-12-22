@@ -58,7 +58,12 @@ from kvm_serial.utils.updates import (
     no_update_message,
     notice_html,
 )
-from kvm_serial.backend.video import CameraProperties, enumerate_cameras, wait_for_loaded
+from kvm_serial.backend.video import (
+    CameraProperties,
+    camera_labels,
+    enumerate_cameras,
+    wait_for_loaded,
+)
 from kvm_serial.backend.implementations.qtop import QtOp
 from kvm_serial.backend.implementations.mouseop import MouseOp, MouseButton
 
@@ -576,7 +581,7 @@ class KVMQtGui(QMainWindow):
         idx = self.video_var
 
         if idx >= 0 and idx < len(self.video_devices):
-            self.status_video_label.setText(f"Video: {str(self.video_devices[idx])}")
+            self.status_video_label.setText(f"Video: {self._video_device_label(idx)}")
         else:
             # Show video_device_var status (e.g., "Initialising...", "None found", "Error")
             # instead of hardcoded "Idle" when no camera is selected
@@ -627,14 +632,19 @@ class KVMQtGui(QMainWindow):
         # Load video device setting: update video_var and menu checkmark.
         # Camera opening is deferred until after resolution_var is known below
         # so both can be applied in a single _set_camera call.
-        if kvm.get("video_device") is not None:
+        # Match the saved unique_id first: a device's position in the list can change
+        # between launches (on macOS, opening a camera moves it to the front). Fall back
+        # to the saved position for settings files written before the ID was saved, or
+        # when the device with that ID isn't connected.
+        saved_id = kvm.get("video_device_id")
+        device_ids = [cam.unique_id for cam in self.video_devices]
+        if saved_id and saved_id in device_ids:
+            self._select_video_device(device_ids.index(saved_id))
+        elif kvm.get("video_device") is not None:
             try:
                 idx = int(kvm.get("video_device", 0))
                 if 0 <= idx < len(self.video_devices):
-                    self.video_var = idx
-                    self.video_device_var = str(self.video_devices[idx])
-                    for action in self.video_device_menu.actions():
-                        action.setChecked(action.text() == self.video_device_var)
+                    self._select_video_device(idx)
             except (ValueError, TypeError, IndexError):
                 logging.warning(
                     f"Invalid video device index in settings: {kvm.get('video_device')}"
@@ -793,6 +803,7 @@ class KVMQtGui(QMainWindow):
         settings_dict = {
             "serial_port": self.serial_port_var,
             "video_device": str(self.video_var),
+            "video_device_id": camera.unique_id if (camera := self._selected_camera()) else "",
             "baud_rate": str(self.baud_rate_var),
             "resolution": self.resolution_var,
             "windowed": str(self.window_var),
@@ -1208,8 +1219,8 @@ class KVMQtGui(QMainWindow):
         if cameras:
             # Set the active selection BEFORE populating the menu so the menu
             # builder can render the checkmark on the correct entry.
-            self.video_device_var = str(cameras[0])
             self.video_var = 0
+            self.video_device_var = self._video_device_label(0)
             self._populate_video_device_menu()
             # Don't open the camera here — _load_settings (deferred ~10ms after
             # __init_devices) is the single source of truth for opening, so it
@@ -1251,8 +1262,8 @@ class KVMQtGui(QMainWindow):
             )
 
         self.video_device_menu.clear()
-        for i, device in enumerate(self.video_devices):
-            label = str(device)
+        # Labels number devices that share a name, so they can be told apart.
+        for i, label in enumerate(camera_labels(self.video_devices)):
             action = QAction(label, self)
             action.setCheckable(True)
             action.triggered.connect(
@@ -1268,6 +1279,26 @@ class KVMQtGui(QMainWindow):
         refresh_action = QAction("Refresh Devices", self)
         refresh_action.triggered.connect(self._refresh_video_devices)
         self.video_device_menu.addAction(refresh_action)
+
+    def _video_device_label(self, idx: int) -> str:
+        """Return the Video menu label for the device at position idx."""
+        return camera_labels(self.video_devices)[idx]
+
+    def _select_video_device(self, idx: int):
+        """Make the device at position idx active and check only its menu entry.
+
+        Device entries come first in the Video menu, in the same order as
+        video_devices, followed by a separator and "Refresh Devices".
+        """
+        if self.video_device_menu is None:
+            raise TypeError("Initialise video_device_menu before calling _select_video_device()")
+
+        self.video_var = idx
+        if 0 <= idx < len(self.video_devices):
+            self.video_device_var = self._video_device_label(idx)
+        actions = self.video_device_menu.actions()[: len(self.video_devices)]
+        for i, action in enumerate(actions):
+            action.setChecked(i == idx)
 
     def _refresh_video_devices(self):
         """
@@ -1292,13 +1323,13 @@ class KVMQtGui(QMainWindow):
             for i, camera in enumerate(cameras):
                 if camera.unique_id == current.unique_id:
                     self.video_var = i
-                    self.video_device_var = str(camera)
+                    self.video_device_var = self._video_device_label(i)
                     self._populate_video_device_menu()
                     return
 
         if cameras:
             self.video_var = 0
-            self.video_device_var = str(cameras[0])
+            self.video_device_var = self._video_device_label(0)
             self._populate_video_device_menu()
             # As in _load_settings: _populate_resolution_menu opens the camera when a
             # supported resolution_var is set, otherwise clears it and we open at default.
@@ -1321,12 +1352,10 @@ class KVMQtGui(QMainWindow):
                 "Initialise video_device_menu before calling _on_video_device_selected()"
             )
 
-        # Uncheck all other video device actions
-        for action in self.video_device_menu.actions():
-            action.setChecked(action.text() == device_label)
-
+        # Check only the chosen entry, by position: labels of devices that share a
+        # name used to match each other, so both entries got a checkmark.
+        self._select_video_device(device_idx)
         self.video_device_var = device_label
-        self.video_var = device_idx
 
         selected_camera = (
             self.video_devices[device_idx] if 0 <= device_idx < len(self.video_devices) else None
