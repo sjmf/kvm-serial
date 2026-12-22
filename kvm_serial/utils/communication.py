@@ -10,6 +10,12 @@ try:
 except ImportError:
     termios = None
 
+# Seconds a serial write may block before it fails. macOS disables an event
+# tap whose callback takes about a second, so fail before that. A write to a
+# port nothing reads from (e.g. macOS's Bluetooth-Incoming-Port with no peer)
+# would otherwise block forever.
+WRITE_TIMEOUT_S = 0.5
+
 
 class DataComm(ABC):
     """

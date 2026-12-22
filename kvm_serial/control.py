@@ -17,11 +17,10 @@ if __name__ == "__main__" and (__package__ is None or __package__ == ""):
 
 from serial import Serial
 
-logger = logging.getLogger(__name__)
+# Seconds a serial write may block before it fails; shared with the GUI.
+from kvm_serial.utils.communication import WRITE_TIMEOUT_S
 
-# Seconds a serial write may block before it fails. macOS disables an event
-# tap whose callback takes about a second, so fail before that.
-WRITE_TIMEOUT_S = 0.5
+logger = logging.getLogger(__name__)
 
 # The single DataCommManager for this run; stop_threads() joins it.
 mgr = None
