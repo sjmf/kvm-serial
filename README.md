@@ -29,7 +29,7 @@ __[Download the latest release](https://github.com/sjmf/kvm-serial/releases/late
 
 - See *[Installation](docs/INSTALLATION.md)* for information on installing serial drivers, likely required on Windows.
 - *[Updates](docs/UPDATES.md)* describes how KVM Serial checks for updates.
-- The *[Code signing policy](docs/CODE_SIGNING.md)* provides information on the digital certificate used for the Windows builds.
+- The *[Code signing policy](docs/CODE_SIGNING.md)* describes how Windows builds are signed.
 
 <br clear="left" />
 
