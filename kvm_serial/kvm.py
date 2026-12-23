@@ -102,13 +102,23 @@ class VideoGraphicsView(QGraphicsView):
             widget = widget.parent()
         self.main_window = widget
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:
+    def _emit_mouse_press(self, event: QMouseEvent) -> None:
         # Ensure the view receives focus when clicked so focus events fire
         self.setFocus()
         # Convert to scene coordinates
         scene_pos = self.mapToScene(event.pos())
         self.mousePressed.emit(scene_pos.x(), scene_pos.y(), event.button(), True)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self._emit_mouse_press(event)
         return super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        # Qt reports the second press of a double-click as MouseButtonDblClick
+        # instead of calling mousePressEvent. Forward it as a press, otherwise
+        # the target only sees the first click.
+        self._emit_mouse_press(event)
+        return super().mouseDoubleClickEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         scene_pos = self.mapToScene(event.pos())
@@ -198,6 +208,8 @@ class KVMQtGui(QMainWindow):
 
     _quitting: bool = False
 
+    WHEEL_NOTCH_DELTA: int = 120
+
     pos_x: int = 0
     pos_y: int = 0
 
@@ -244,6 +256,8 @@ class KVMQtGui(QMainWindow):
 
         # Initialise state variables
         self.baud_rate_var = self.baud_rates[3]  # Default to 9600
+        self._wheel_remainder_x = 0
+        self._wheel_remainder_y = 0
 
         # Update check: results arrive from a background thread through these signals
         self._update_thread: "Optional[threading.Thread]" = None
@@ -1870,22 +1884,40 @@ class KVMQtGui(QMainWindow):
         else:
             self.video_view.setCursor(Qt.CursorShape.ArrowCursor)
 
+    def _wheel_notches(self, dx: int, dy: int) -> tuple[int, int]:
+        """Convert raw Qt wheel angle deltas into signed whole-notch steps.
+
+        Qt reports 120 angle units per physical wheel notch, while the HID
+        mouse protocol expects one step per notch (matching pynput's +-1).
+        Fractional remainders are retained for high-resolution wheels/touchpads.
+        """
+        self._wheel_remainder_x += int(dx)
+        self._wheel_remainder_y += int(dy)
+        step = self.WHEEL_NOTCH_DELTA
+        notches_x = int(self._wheel_remainder_x / step)
+        notches_y = int(self._wheel_remainder_y / step)
+        self._wheel_remainder_x -= notches_x * step
+        self._wheel_remainder_y -= notches_y * step
+        return notches_x, notches_y
+
     def wheelEvent(self, event: QWheelEvent):
         """
         Handle mouse wheel scroll events and trigger mouse scroll operations.
         Args:
-            event: Tkinter event object containing scroll delta and position.
+            event: QWheelEvent containing scroll angle deltas and position.
         """
         x = event.x()
         y = event.y()
-        dx = event.angleDelta().x()
-        dy = event.angleDelta().y()
+        raw_x = event.angleDelta().x()
+        raw_y = event.angleDelta().y()
 
-        logging.info(f"Mouse wheel scroll delta {dx} {dy} at {x}, {y}")
+        logging.debug(f"Mouse wheel scroll delta {raw_x} {raw_y} at {x}, {y}")
 
         if self.mouse_op:
+            dx, dy = self._wheel_notches(raw_x, raw_y)
             try:
-                self.mouse_op.on_scroll(x, y, dx, dy)
+                if dx or dy:
+                    self.mouse_op.on_scroll(x, y, dx, dy)
             except SerialException as e:
                 self._on_serial_write_error(e)
 
