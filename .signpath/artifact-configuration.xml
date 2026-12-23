@@ -22,7 +22,7 @@
              file-version="${version}"
              company-name="Samantha Finnigan"
              original-filename="kvm-gui.exe">
-      <authenticode-sign description="KVM Serial" description-url="https://github.com/sjmf/kvm-serial" />
+      <authenticode-sign />
     </pe-file>
   </zip-file>
 </artifact-configuration>
