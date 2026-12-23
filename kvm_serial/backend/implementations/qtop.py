@@ -141,6 +141,24 @@ class QtOp(BaseOp):
 
         return scancode
 
+    def _printable_key_to_scancode(self, qt_key: Qt.Key):
+        """Map a printable ASCII Qt key code to a scancode via the active layout.
+
+        Letters are lowercased so a physical Shift modifier supplies the case;
+        this avoids inventing Shift for Ctrl+letter combos whose text is a
+        control character.
+        """
+        key_value = int(qt_key)
+        if not 0x20 <= key_value <= 0x7E:
+            raise KeyError(qt_key)
+        char = chr(key_value)
+        if "A" <= char <= "Z":
+            char = char.lower()
+        scancode = ascii_to_scancode(char, layout=self.layout)
+        if scancode[2] == 0:
+            raise KeyError(qt_key)
+        return scancode
+
     def _on_press(self, event: QKeyEvent):
         """
         Function which runs when a key is pressed down
@@ -156,21 +174,23 @@ class QtOp(BaseOp):
             try:
                 scancode = self._nonalphanumeric_key_to_scancode(qt_key)
             except KeyError:
-                # This may be an alphanumeric character instead
+                # Prefer printable text (preserves layout symbols and case),
+                # but with Ctrl held Qt turns letters/digits into control
+                # characters or empty text. Fall back to the logical Qt key.
+                scancode = None
                 text = event.text()
-                if len(text) == 0:
-                    # Backup method as event.text() doesn't return for key combos
+                if len(text) == 1 and text.isprintable():
+                    candidate = ascii_to_scancode(text, layout=self.layout)
+                    if candidate[2] != 0:
+                        scancode = candidate
+                if scancode is None:
                     try:
-                        text = chr(qt_key).lower()
-                    except ValueError:
-                        logger.warning(f"Potentially unhandled key: 0x{qt_key:x}")
-
-                if text and len(text) == 1:
-                    scancode = ascii_to_scancode(text, layout=self.layout)
-                else:
-                    # Unmapped key - log and skip
-                    logger.warning(f"Unmapped Qt key: {qt_key} (0x{qt_key:x}) [0b{qt_key:b}]")
-                    return
+                        scancode = self._printable_key_to_scancode(qt_key)
+                    except (KeyError, ValueError):
+                        logger.warning(
+                            f"Unmapped Qt key: {qt_key} " f"(0x{int(qt_key):x}) [0b{int(qt_key):b}]"
+                        )
+                        return
 
             scan_modifiers = merge_scancodes(self.modifier_map.values())
             scancode = merge_scancodes([scan_modifiers, scancode])

@@ -17,6 +17,9 @@ if __name__ == "__main__" and (__package__ is None or __package__ == ""):
 
 from serial import Serial
 
+# Seconds a serial write may block before it fails; shared with the GUI.
+from kvm_serial.utils.communication import WRITE_TIMEOUT_S
+
 logger = logging.getLogger(__name__)
 
 # The single DataCommManager for this run; stop_threads() joins it.
@@ -44,10 +47,31 @@ def _build_comm_cls(args):
         from kvm_serial.utils.ch9350 import CH9350Comm
 
         state = args.ch9350_state
+        # States 3 and 4 have no relative mouse frame: CH9350Comm resends the
+        # last absolute position and drops the motion, so the cursor would
+        # never move. Refuse to start rather than run without a mouse.
+        if args.mouse and state in (3, 4) and _mouse_is_relative(args):
+            logging.error(
+                f"--ch9350-state {state} has no relative mouse path, but --mouse "
+                "would send relative motion. Use --mouse-mode absolute."
+            )
+            sys.exit(2)
         return lambda port: CH9350Comm(port, state=state)
     from kvm_serial.utils.ch9329 import CH9329Comm
 
     return CH9329Comm
+
+
+# --mouse-mode -> MouseListener(relative=...). None lets the listener choose:
+# relative when suppressing input on Windows, absolute elsewhere.
+MOUSE_MODES = {"auto": None, "absolute": False, "relative": True}
+
+
+def _mouse_is_relative(args):
+    """Whether --mouse will send relative motion. Mirrors MouseListener's
+    default for auto, since the headless listener always suppresses input."""
+    relative = MOUSE_MODES[args.mouse_mode]
+    return platform.system() == "Windows" if relative is None else relative
 
 
 def start_threads(args, serial_port):
@@ -67,7 +91,7 @@ def start_threads(args, serial_port):
     if args.mouse:
         from kvm_serial.backend.mouse import MouseListener
 
-        mgr.attach(MouseListener(serial_port))
+        mgr.attach(MouseListener(serial_port, relative=MOUSE_MODES[args.mouse_mode]))
 
     # Do not capture keyboard with --no-keyboard (-n)
     if not args.no_keyboard:
@@ -151,6 +175,15 @@ def parse_args():
         help="Capture mouse input",
         action="store_true",
     )
+    parser.add_argument(
+        "--mouse-mode",
+        help="How mouse motion is sent with --mouse (default auto: relative on Windows, "
+        "where absolute positions jitter while local input is blocked; absolute "
+        "elsewhere). Relative mode is only supported on Windows.",
+        default="auto",
+        type=str,
+        choices=list(MOUSE_MODES),
+    )
     proto_group = parser.add_mutually_exclusive_group()
     proto_group.add_argument(
         "--ch9329",
@@ -180,7 +213,25 @@ def parse_args():
     vids_group.add_argument("--windowed", "-w", action="store_true", help=argparse.SUPPRESS)
     vids_group.add_argument("--camindex", "-c", action="store", type=int, help=argparse.SUPPRESS)
 
-    return parser.parse_args()
+    args = parser.parse_args()
+
+    # Relative motion is measured against the local cursor, which only works
+    # with Windows' low-level hook. On macOS, pynput's cursor position stops
+    # updating while events are suppressed, so every delta is the distance
+    # moved since the start, and the oversized reports flood the serial link.
+    if args.mouse_mode == "relative" and platform.system() != "Windows":
+        parser.error("--mouse-mode relative is only supported on Windows")
+
+    # On Windows, --mouse blocks the local mouse and Ctrl+C doesn't reach the
+    # console (seen over Remote Desktop), so the keyboard listener's exit keys
+    # are the only way out. Without it the run can't be stopped.
+    if args.mouse and args.no_keyboard and platform.system() == "Windows":
+        parser.error(
+            "--mouse with --no-keyboard (-n) can't be exited on Windows: the "
+            "mouse is blocked and no exit keys are captured. Drop -n."
+        )
+
+    return args
 
 
 def log_warnings(args):
@@ -191,6 +242,8 @@ def log_warnings(args):
         logging.warning("Consider using --mode='pynput' with --sigint=ignore")
     if args.mode != "pynput" and args.mouse:
         logging.warning("Consider using --mode='pynput' with --mouse (-e)")
+    if args.mouse_mode != "auto" and not args.mouse:
+        logging.warning("--mouse-mode has no effect without --mouse (-e)")
 
 
 def set_signalhandlers(args):
@@ -221,8 +274,11 @@ def main():
     set_signalhandlers(args)
     log_warnings(args)
 
-    # Make serial connection
-    serial_port = Serial(args.port, args.baud)
+    # Make serial connection. Input callbacks write to the port directly, so a
+    # write that never completes (a saturated or stalled link) would block the
+    # listener: macOS then drops its event tap and input silently stops. With
+    # a timeout the write raises and the run ends with an error instead.
+    serial_port = Serial(args.port, args.baud, write_timeout=WRITE_TIMEOUT_S)
 
     try:
         start_threads(args, serial_port)

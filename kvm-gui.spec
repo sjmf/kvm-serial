@@ -14,12 +14,58 @@ Platforms:
 
 import sys
 import toml
+from PyInstaller.utils.hooks import copy_metadata
 
 # Read version from pyproject.toml so it stays in sync
 with open('pyproject.toml', 'r') as f:
     VERSION = toml.load(f)['project']['version']
 
 block_cipher = None
+
+APP_NAME = 'KVM Serial'
+COPYRIGHT = 'Copyright © 2023-2025 Samantha Finnigan'
+
+
+def windows_version_info(version):
+    """
+    Build the Windows version resource (the Details tab in Explorer's file properties).
+
+    Code signing requires the signed exe to carry a product name and version, and the SignPath
+    artifact configuration (.signpath/artifact-configuration.xml) checks them. The string
+    fields keep the full version (e.g. 1.6.0rc2); the fixed binary fields take four integers,
+    so they carry only the release part (1.6.0.0).
+    """
+    from packaging.version import Version
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo,
+        StringFileInfo,
+        StringStruct,
+        StringTable,
+        VarFileInfo,
+        VarStruct,
+        VSVersionInfo,
+    )
+
+    release = (tuple(Version(version).release) + (0, 0, 0, 0))[:4]
+    return VSVersionInfo(
+        ffi=FixedFileInfo(filevers=release, prodvers=release),
+        kids=[
+            StringFileInfo([
+                # 0409 = US English, 04B0 = Unicode (UTF-16)
+                StringTable('040904B0', [
+                    StringStruct('CompanyName', 'Samantha Finnigan'),
+                    StringStruct('FileDescription', APP_NAME),
+                    StringStruct('FileVersion', version),
+                    StringStruct('InternalName', 'kvm-gui'),
+                    StringStruct('LegalCopyright', COPYRIGHT),
+                    StringStruct('OriginalFilename', 'kvm-gui.exe'),
+                    StringStruct('ProductName', APP_NAME),
+                    StringStruct('ProductVersion', version),
+                ]),
+            ]),
+            VarFileInfo([VarStruct('Translation', [0x0409, 0x04B0])]),
+        ],
+    )
 
 # Hidden imports — modules PyInstaller's static analysis may miss.
 hiddenimports = [
@@ -44,6 +90,7 @@ hiddenimports = [
     # Other dependencies
     'screeninfo',
     'toml',
+    'truststore',  # Update check: HTTPS against the OS certificate store
 
     # KVM serial modules
     'kvm_serial',
@@ -58,13 +105,20 @@ hiddenimports = [
     'kvm_serial.utils',
     'kvm_serial.utils.settings',
     'kvm_serial.utils.communication',
+    'kvm_serial.utils.version',
+    'kvm_serial.utils.updates',
 ]
 
 # Collect any data files from kvm_serial package
 datas = [
     ('assets/icon.ico', 'assets'),
-    ('assets/icon.png', 'assets'),
+    # The window icon, at the same package-relative path as from source or pip
+    ('kvm_serial/assets/icon.png', 'kvm_serial/assets'),
 ]
+# Bundle the kvm-serial dist-info so importlib.metadata.version() works in the frozen
+# app (kvm_serial/utils/version.py); pyproject.toml isn't shipped. Needs kvm-serial
+# installed in the build environment, as CI does with `pip install -e ".[dev]"`.
+datas += copy_metadata('kvm-serial')
 
 a = Analysis(
     ['kvm_serial/kvm.py'],
@@ -81,8 +135,6 @@ a = Analysis(
         'matplotlib',
         'scipy',
         'pandas',
-        'cv2',
-        'numpy',
         'PIL.ImageQt',
     ],
     win_no_prefer_redirects=False,
@@ -160,7 +212,7 @@ if sys.platform == 'darwin':
             'CFBundleDisplayName': 'KVM Serial',
             'CFBundleShortVersionString': VERSION,
             'CFBundleVersion': VERSION,
-            'NSHumanReadableCopyright': 'Copyright © 2023-2025 Samantha Finnigan',
+            'NSHumanReadableCopyright': COPYRIGHT,
             'NSHighResolutionCapable': 'True',
             # Camera and input monitoring permissions
             'NSCameraUsageDescription': 'KVM Serial needs camera access to capture video from the remote machine.',
@@ -192,4 +244,6 @@ else:
         codesign_identity=None,
         entitlements_file=None,
         icon='assets/icon.ico' if sys.platform == 'win32' else None,
+        # PyInstaller only embeds a version resource on Windows
+        version=windows_version_info(VERSION) if sys.platform == 'win32' else None,
     )

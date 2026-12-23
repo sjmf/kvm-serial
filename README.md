@@ -21,13 +21,17 @@ movements and scan codes to the remote computer.
 
 The `kvm_serial` package provides options for running the GUI, or as a script providing flexible options.
 
-<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="assets/icon.png" alt="App icon" height="100" /></a>
+---
 
-<hr />
+<a href="https://github.com/sjmf/kvm-serial/releases/latest/"> <img align="left" src="https://raw.githubusercontent.com/sjmf/kvm-serial/fe4ba149c37716930a7376601ea75cda4b4de51c/kvm_serial/assets/icon.png" alt="App icon" width="100" height="100" /></a>
 
 __[Download the latest release](https://github.com/sjmf/kvm-serial/releases/latest/)__ for Windows, Mac or Linux.
 
-*See [INSTALLATION.md](docs/INSTALLATION.md) for information on installing serial drivers, if required.*
+- See *[Installation](docs/INSTALLATION.md)* for information on installing serial drivers, likely required on Windows.
+- *[Updates](docs/UPDATES.md)* describes how KVM Serial checks for updates.
+- The *[Code signing policy](docs/CODE_SIGNING.md)* provides information on the digital certificate used for the Windows builds.
+
+<br clear="left" />
 
 ## GUI Usage
 
@@ -44,6 +48,7 @@ and give you a window to interact with the guest in. Application settings can be
 menus (File, Options, View), for example if the app doesn't select the correct devices by default.
 
 kvm-serial supports both CH9329 and CH9350L bridge hardware. See the user guides for hardware-specific setup:
+
 - [CH9329 User Guide](docs/CH9329_GUIDE.md) — cables, wiring, and usage for CH9329 modules
 - [CH9350L User Guide](docs/CH9350L_GUIDE.md) — dipswitch configuration, working states, and usage for CH9350L modules
 - [SUPPORTED_DEVICES.md](docs/SUPPORTED_DEVICES.md) — protocol and feature comparison
@@ -133,31 +138,33 @@ python -m kvm_serial.control
 # Run using `uv`
 uv run kvm-control
 
-# Run with mouse and video support; use a Mac OSX serial port:
+# Capture the mouse as well as the keyboard; use a macOS serial port:
 python -m kvm_serial.control -e /dev/cu.usbserial-A6023LNH
 
-# Run the script using keyboard 'tty' mode (no mouse, no video)
-python control.py --mode tty /dev/tty.usbserial0
+# Run the script using keyboard 'tty' mode (keyboard only)
+python -m kvm_serial.control --mode tty /dev/tty.usbserial0
 
 # Run using `pyusb` keyboard mode (which requires root):
-sudo python control.py --mode usb /dev/tty.usbserial0
+sudo python -m kvm_serial.control --mode usb /dev/tty.usbserial0
 
 # Increase logging using --verbose (or -v), and use COM1 serial port (Windows)
-python control.py --verbose COM1
+python -m kvm_serial.control --verbose COM1
 
 # Use CH9350L in state 3 (absolute mouse — recommended for desktop use)
-python control.py --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 3 /dev/cu.usbserial-XXXX
 
 # Use CH9350L in state 2 (BIOS keyboard + relative mouse — for BIOS/UEFI use)
-python control.py --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 2 /dev/cu.usbserial-XXXX
 
 # Use CH9350L in state 0 (full descriptor handshake)
-python control.py --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
+python -m kvm_serial.control --ch9350 --ch9350-state 0 /dev/cu.usbserial-XXXX
 ```
 
-Use `python control.py --help` to view all available options. By default, the CH9329 protocol is used; pass `--ch9350` to switch to CH9350L protocol. See the [CH9329 User Guide](docs/CH9329_GUIDE.md) and [CH9350L User Guide](docs/CH9350L_GUIDE.md) for hardware-specific setup and usage.
+Use `python -m kvm_serial.control --help` to view all available options. By default, the CH9329 protocol is used; pass `--ch9350` to switch to CH9350L protocol. See the [CH9329 User Guide](docs/CH9329_GUIDE.md) and [CH9350L User Guide](docs/CH9350L_GUIDE.md) for hardware-specific setup and usage.
 
 Mouse capture is provided using the parameter `--mouse` (`-e`). Appropriate system permissions (Privacy and Security) may be required on macOS.
+
+Local mouse input is blocked while it is captured. On macOS, only clicks and scrolling are blocked: the local cursor still moves, because macOS doesn't let an app stop cursor movement this way. `--mouse-mode` sets how motion is sent: `auto` (the default) sends relative motion on Windows, where absolute positions jitter while input is blocked, and absolute positions elsewhere. Use `absolute` or `relative` to force a mode; `relative` is only supported on Windows.
 
 For live video, use the GUI (`kvm-gui`). See [MODES.md](docs/MODES.md) for keyboard capture mode options.
 
@@ -175,6 +182,9 @@ if your system user does not have serial write permissions (resulting in a permi
 
 ## Acknowledgements
 With thanks to [@beijixiaohu](https://github.com/beijixiaohu), the author of the [ch9329Comm PyPi package](https://pypi.org/project/ch9329Comm/) and [GitHub repo](https://github.com/beijixiaohu/CH9329_COMM/) (in Chinese), some code of which is re-used under the MIT License.
+
+Windows builds are code signed using [SignPath.io](https://signpath.io/), with a certificate graciously provided by the [SignPath Foundation](https://signpath.org):
+see the [Code signing policy](docs/CODE_SIGNING.md) for more information.
 
 Thank you, once again, to everyone who has [contributed](CONTRIBUTING.md) to this project.
 

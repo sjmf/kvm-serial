@@ -6,6 +6,8 @@ README = ROOT / "README.md"
 CONTRIBUTING = ROOT / "CONTRIBUTING.md"
 DOCS_INDEX = ROOT / "docs" / "index.md"
 DOCS_CONTRIBUTING = ROOT / "docs" / "CONTRIBUTING.md"
+WORKFLOWS = ROOT / ".github" / "workflows" / "README.md"
+DOCS_WORKFLOWS = ROOT / "docs" / "workflows.md"
 URL = "https://github.com/sjmf/kvm-serial"
 
 
@@ -20,12 +22,6 @@ def generate_index() -> None:
     # External root-level docs need GitHub URLs
     content = content.replace("(LICENSE.md)", f"({URL}/blob/main/LICENSE.md)")
     content = content.replace("(CONTRIBUTING.md)", f"({URL}/blob/main/CONTRIBUTING.md)")
-
-    # Asset URLs need to be absolute for docs site
-    content = content.replace(
-        'src="assets/icon.png"',
-        'src="https://raw.githubusercontent.com/sjmf/kvm-serial/main/assets/icon.png"',
-    )
 
     DOCS_INDEX.write_text(content, encoding="utf-8")
 
@@ -42,9 +38,15 @@ def generate_contributing() -> None:
     DOCS_CONTRIBUTING.write_text(content, encoding="utf-8")
 
 
+def generate_workflows() -> None:
+    # The workflows README has no relative links, so it is copied unchanged
+    DOCS_WORKFLOWS.write_text(WORKFLOWS.read_text(encoding="utf-8"), encoding="utf-8")
+
+
 def main() -> None:
     generate_index()
     generate_contributing()
+    generate_workflows()
 
 
 if __name__ == "__main__":

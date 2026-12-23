@@ -4,6 +4,7 @@ Test suite for KVM application initialization and configuration.
 Uses KVMTestBase for common mocking infrastructure.
 """
 
+import os
 import unittest
 from unittest.mock import patch, MagicMock
 
@@ -23,7 +24,8 @@ class TestKVMInitialization(
         """Test basic window initialization without GUI creation."""
         app = self.create_kvm_app()
 
-        # Verify basic attributes are set
+        # Verify basic attributes are set. CONFIG_FILE keeps the class default until
+        # __init_devices resolves it (deferred), so it is unchanged after construction.
         self.assertEqual(app.CONFIG_FILE, ".kvm_settings.ini")
         self.assertIn(9600, app.baud_rates)
         self.assertEqual(app.window_default_width, 1280)
@@ -159,9 +161,43 @@ class TestKVMInitialization(
             self.assertIn(rate, app.baud_rates)
 
     def test_config_file_path_setting(self):
-        """Test that config file path is set correctly."""
+        """Test that the config file path is resolved from the settings utility."""
         app = self.create_kvm_app()
+        app._resolve_config_file()
+        self.kvm_module.settings_util.config_file_path.assert_called_once_with()
+        self.assertEqual(
+            app.CONFIG_FILE, self.kvm_module.settings_util.config_file_path.return_value
+        )
+
+    def test_config_file_path_falls_back_to_default(self):
+        """If the settings directory can't be created, warn and keep the class default."""
+        self.kvm_module.settings_util.config_file_path.side_effect = PermissionError("denied")
+        app = self.create_kvm_app()
+        with patch("kvm_serial.kvm.QMessageBox.warning") as mock_warning:
+            app._resolve_config_file()
         self.assertEqual(app.CONFIG_FILE, ".kvm_settings.ini")
+        mock_warning.assert_called_once()
+
+    def test_init_devices_loads_from_resolved_path(self):
+        """The deferred settings load must use the resolved path, not the class default."""
+        app = self.create_kvm_app()
+        resolved = self.kvm_module.settings_util.config_file_path.return_value
+        for method in (
+            "_populate_serial_ports",
+            "_populate_baud_rates",
+            "_populate_video_devices",
+            "_populate_keyboard_layouts",
+            "_populate_protocol_menu",
+        ):
+            setattr(app, method, MagicMock())
+
+        with patch.object(self.kvm_module, "QTimer") as mock_timer:
+            app._KVMQtGui__init_devices()
+        delay, load_callback = mock_timer.singleShot.call_args.args
+
+        with patch.object(app, "_load_settings") as mock_load:
+            load_callback()
+        mock_load.assert_called_once_with(resolved)
 
     def test_initial_position_variables(self):
         """Test that initial position variables are set."""
@@ -228,6 +264,46 @@ class TestKVMInitialization(
 
         for attr in gui_attributes:
             self.assertTrue(hasattr(app, attr), f"Missing GUI attribute: {attr}")
+
+    def test_about_shows_version(self):
+        """The About dialog shows the version from package metadata (#55)."""
+        app = self.create_kvm_app()
+        with (
+            patch("kvm_serial.kvm.get_version", return_value="0.0.0+test"),
+            patch("kvm_serial.kvm.QMessageBox.about") as mock_about,
+        ):
+            app._show_about()
+        mock_about.assert_called_once()
+        self.assertIn("Version 0.0.0+test", mock_about.call_args.args[2])
+
+
+class TestMain(KVMTestBase):
+    """The application entry point, with the window and exit mocked."""
+
+    def _run_main(self):
+        # QIcon too: loading an image needs a real QApplication, which KVMTestBase mocks
+        with (
+            patch("kvm_serial.kvm.KVMQtGui") as mock_window,
+            patch("kvm_serial.kvm.QIcon") as self.mock_icon,
+            patch("kvm_serial.kvm.sys.exit") as mock_exit,
+        ):
+            self.kvm_module.main()
+        mock_window.return_value.show.assert_called_once()
+        mock_exit.assert_called_once()
+        return self.kvm_module.QApplication.return_value
+
+    def test_window_icon_from_package(self):
+        # The icon ships inside the package, so pip installs have it too
+        app = self._run_main()
+        icon_path = self.mock_icon.call_args.args[0]
+        self.assertTrue(icon_path.endswith(os.path.join("kvm_serial", "assets", "icon.png")))
+        self.assertTrue(os.path.exists(icon_path))
+        app.setWindowIcon.assert_called_once_with(self.mock_icon.return_value)
+
+    def test_desktop_file_name_matches_installed_desktop_entry(self):
+        # Wayland takes the icon from the .desktop file matching this app ID
+        app = self._run_main()
+        app.setDesktopFileName.assert_called_once_with("kvm-serial")
 
 
 if __name__ == "__main__":

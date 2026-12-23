@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, PropertyMock
 from collections import namedtuple
 from tests._utilities import MockSerial, mock_serial
 
@@ -79,7 +79,7 @@ class TestMouse:
             from kvm_serial.backend.mouse import MouseListener
 
             mock_comm = _datacomm_manager.comm
-            listener = MouseListener(mock_serial)
+            listener = MouseListener(mock_serial, relative=False)
             listener._width = 1920
             listener._height = 1080
 
@@ -133,7 +133,7 @@ class TestMouse:
             from kvm_serial.backend.implementations.mouseop import MouseButton
 
             mock_comm = _datacomm_manager.comm
-            listener = MouseListener(mock_serial)
+            listener = MouseListener(mock_serial, relative=False)
             listener._width = 1920
             listener._height = 1080
 
@@ -226,6 +226,285 @@ class TestMouse:
                 mock_comm.send_mouse_relative.reset_mock()
 
 
+def _stuck_cursor_listener(MouseListener, mock_serial, relative, cursor=(960, 540)):
+    """
+    Build a listener whose local cursor never moves, as on Windows when the
+    low-level hook suppresses every event. pynput then reports each
+    event at the stuck cursor position plus that event's motion.
+    Relative mode reads Raw Input, which only exists on Windows.
+    """
+    with patch("sys.platform", "win32"):
+        listener = MouseListener(mock_serial, relative=relative)
+    listener._x, listener._y = 0, 0
+    listener._width, listener._height = 1920, 1080
+    listener._cursor = MagicMock()
+    listener._cursor.position = cursor
+    return listener
+
+
+class TestMouseSuppressed:
+    """Headless mouse capture with the local cursor held still."""
+
+    # Ten events moving right and down by (5, 3) each.
+    MOTION = [(5, 3)] * 10
+
+    def test_absolute_reports_jitter_when_cursor_held(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        Documents the bug: absolute reports built from a suppressed hook's
+        coordinates never get further than one event from the stuck cursor,
+        however far the mouse moves.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=False)
+
+            for dx, dy in self.MOTION:
+                listener.on_move(960 + dx, 540 + dy)
+
+            positions = {c.args[1:3] for c in mock_comm.send_mouse_absolute.call_args_list}
+            assert positions == {(965, 543)}
+
+    def test_relative_hook_only_swallows_events(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """In relative mode Raw Input sends everything; the hook sends nothing."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            mock_comm = _datacomm_manager.comm
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            left = MagicMock()
+
+            listener.on_move(965, 543)
+            listener.on_click(965, 543, left, True)
+            listener.on_scroll(965, 543, 0, 1)
+
+            assert mock_comm.method_calls == []
+
+    def test_relative_mode_runs_raw_input_reader(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        The Raw Input reader starts before the hook and stops after it. If the
+        reader fails it stops the hook, so the local mouse isn't left blocked.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend import rawinput
+            from kvm_serial.backend.mouse import MouseListener
+
+            with patch.object(rawinput, "RawMouseReader") as reader_cls:
+                listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            reader_cls.assert_called_once_with(listener.op, on_error=listener.thread.stop)
+
+            calls = MagicMock()
+            listener._raw = calls.raw
+            listener._raw.error = None
+            listener.thread = calls.hook
+            listener.start()
+            listener.stop()
+            lifecycle = ("start", "stop", "join")
+            assert [c[0] for c in calls.method_calls if c[0].endswith(lifecycle)] == [
+                "raw.start",
+                "hook.start",
+                "hook.stop",
+                "hook.join",
+                "raw.stop",
+            ]
+
+    def test_hook_not_started_if_raw_input_fails(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        If the Raw Input reader can't start, start() raises before the hook
+        starts, so the local mouse isn't blocked with nothing reading it. stop()
+        then doesn't try to join the hook that never started.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock()
+            listener._raw.start.side_effect = RuntimeError("no Raw Input")
+            listener.thread = MagicMock(ident=None)
+
+            with pytest.raises(RuntimeError):
+                listener.start()
+            listener.stop()
+
+            listener.thread.start.assert_not_called()
+            listener.thread.join.assert_not_called()
+            listener._raw.stop.assert_called_once_with()
+
+    def test_hook_stopped_if_reader_died_before_it_ran(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        If the reader fails before the hook's thread is running, its on_error
+        stop() is ignored by pynput. start() waits for the hook to run, then
+        stops it and raises, so the local mouse isn't left blocked.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock()
+            listener._raw.is_alive.return_value = False
+            listener._raw.error = OSError("write failed")
+            listener.thread = MagicMock()
+            listener.thread.is_alive.return_value = True
+            # The hook's thread has started but isn't running on the first check.
+            running = PropertyMock(side_effect=[False, True])
+            type(listener.thread).running = running
+
+            with pytest.raises(RuntimeError, match="write failed"):
+                listener.start()
+
+            assert running.call_count == 2
+            listener.thread.stop.assert_called_once_with()
+
+    def test_run_starts_reader_before_hook(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        """run() goes through start(), so relative mode doesn't block the local
+        mouse without the Raw Input reader."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            calls = MagicMock()
+            listener._raw = calls.raw
+            listener._raw.error = None
+            listener.thread = calls.hook
+
+            listener.run()
+
+            lifecycle = ("start", "join")
+            assert [c[0] for c in calls.method_calls if c[0].endswith(lifecycle)] == [
+                "raw.start",
+                "hook.start",
+                "hook.join",
+            ]
+
+    def test_hook_kept_while_reader_runs(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock(error=None)
+            listener._raw.is_alive.return_value = True
+            listener.thread = MagicMock()
+
+            listener.start()
+
+            listener.thread.stop.assert_not_called()
+
+    def test_hook_stopped_if_reader_failing_but_still_alive(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """
+        The reader calls on_error before its thread ends. If that happened
+        before the hook was running, the reader can still be alive when
+        start() checks it, so start() goes by its error.
+        """
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = _stuck_cursor_listener(MouseListener, mock_serial, relative=True)
+            listener._raw = MagicMock(error=OSError("write failed"))
+            listener._raw.is_alive.return_value = True
+            listener.thread = MagicMock()
+
+            with pytest.raises(RuntimeError, match="write failed"):
+                listener.start()
+
+            listener.thread.stop.assert_called_once_with()
+
+    @pytest.mark.windows
+    def test_relative_mode_starts_and_stops_raw_input(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """On Windows, relative mode really registers for Raw Input when it
+        starts, and stop() ends the reader's thread."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            listener = MouseListener(mock_serial, relative=True)
+            listener.start()
+            try:
+                assert listener._raw.error is None
+                assert listener._raw._thread_id is not None
+                assert listener._raw.is_alive()
+                listener.thread.start.assert_called_once_with()
+            finally:
+                listener.stop()
+
+            assert not listener._raw.is_alive()
+            assert listener._raw.error is None
+
+    def test_default_mode_by_platform(self, mock_serial, sys_modules_patch, _datacomm_manager):
+        """Relative mode is the default only when blocking on Windows."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            # (platform, block, expected relative)
+            cases = [
+                ("win32", True, True),
+                ("win32", False, False),
+                ("darwin", True, False),
+                ("linux", True, False),
+            ]
+            for platform, block, expected in cases:
+                with patch("sys.platform", platform):
+                    listener = MouseListener(mock_serial, block=block)
+                assert listener.relative is expected, (platform, block)
+
+    def test_start_centres_cursor_in_relative_mode(
+        self, mock_serial, sys_modules_patch, _datacomm_manager
+    ):
+        """Relative mode parks the cursor at the screen centre on start;
+        absolute mode leaves it where it is."""
+        with patch.dict("sys.modules", sys_modules_patch):
+            from kvm_serial.backend.mouse import MouseListener
+
+            for relative, expected in [(True, (960, 540)), (False, (5, 5))]:
+                listener = _stuck_cursor_listener(
+                    MouseListener, mock_serial, relative=relative, cursor=(5, 5)
+                )
+                listener.thread = MagicMock()
+                listener._raw = MagicMock(error=None) if relative else None
+                listener.start()
+                assert listener._cursor.position == expected, relative
+
+
+class TestMouseOpRelative:
+    def test_on_move_relative_splits_large_motion(self, _datacomm_manager):
+        """Relative reports carry signed 8-bit deltas, so big moves are split."""
+        from kvm_serial.backend.implementations.mouseop import MouseOp
+
+        mock_comm = _datacomm_manager.comm
+        op = MouseOp(MagicMock())
+
+        assert op.on_move_relative(300, -10) is True
+
+        assert mock_comm.send_mouse_relative.call_args_list == [
+            ((0, 127, -10, 0),),
+            ((0, 127, 0, 0),),
+            ((0, 46, 0, 0),),
+        ]
+
+    def test_on_move_relative_sends_nothing_without_motion(self, _datacomm_manager):
+        from kvm_serial.backend.implementations.mouseop import MouseOp
+
+        mock_comm = _datacomm_manager.comm
+        op = MouseOp(MagicMock())
+
+        assert op.on_move_relative(0, 0) is True
+
+        mock_comm.send_mouse_relative.assert_not_called()
+
+
 # ---
 # Test for mouse_main
 @patch("serial.Serial", MockSerial)
@@ -236,6 +515,7 @@ class TestMouseMain:
         args.port = "/dev/ttyUSB0"
         args.baud = 115200
         args.block = True
+        args.verbose = False
         return args
 
     @patch("argparse.ArgumentParser.parse_args")
@@ -261,7 +541,22 @@ class TestMouseMain:
 
                 serial_instance = mock_serial_cls.return_value
 
+                # MouseOp needs the manager's comm, so the manager must exist
+                # before the listener is built.
+                from kvm_serial.backend.manager import DataCommManager
+                from kvm_serial.utils.ch9329 import CH9329Comm
+
+                managers = []
+                mock_listener_cls.side_effect = lambda *a, **k: (
+                    managers.append(DataCommManager.get()) or mock_listener_instance
+                )
+
                 mouse_mod.mouse_main()
+
+                assert isinstance(managers[0].comm, CH9329Comm)
+                assert managers[0].serial_port is serial_instance
+                # ...and it is reset afterwards.
+                assert DataCommManager._instance is None
 
                 # Check Serial and MouseListener were called with correct args
                 mock_serial_cls.assert_called_once_with("/dev/ttyUSB0", 115200)

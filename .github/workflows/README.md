@@ -1,62 +1,83 @@
 # GitHub Actions Workflows
 
-This directory contains CI/CD workflows for the KVM Serial project.
+The CI/CD workflows for the KVM Serial project enable testing of every change
+made by contributors and maintainers. They are documented here.
 
 ## Workflows
 
 ### `test.yml` - Continuous Testing
-**Triggers:** Push to any branch, pull requests
+**Triggers:** Push to any branch that changes `kvm_serial/**` or `tests/**` (not version tags),
+pull requests, and calls from `release.yml`
 **Purpose:** Run unit tests and code coverage
 
-- Runs pytest test suite
-- Generates coverage reports
-- Uploads coverage to Codecov
+- **test** runs the full pytest suite on Ubuntu
+- **test-windows** runs the Windows-only tests (Raw Input and mouse) on Windows
+- Both upload coverage to Codecov, which merges the reports (skipped when `release.yml` calls it)
 
 ### `lint.yml` - Code Quality
-**Triggers:** Push to any branch, pull requests
+**Triggers:** Push that changes `kvm_serial/**` or `tests/**`, pull requests
 **Purpose:** Enforce code style
 
-- Runs Black code formatter check
+- Runs Black code formatter check on `kvm_serial` and `tests`
 - Ensures consistent code formatting
+
+### `markdownlint.yml` - Markdown Lint
+**Triggers:** Push or pull request that changes any `.md` file or `.pymarkdown.json`
+**Purpose:** Check Markdown style
+
+- Runs `pymarkdown` with the rules configured in `.pymarkdown.json`
+
+### `docs.yml` - Documentation Site
+**Triggers:** Push to `main` that changes `docs/**`, `mkdocs.yml`, `README.md`, `CONTRIBUTING.md`,
+this README or `scripts/generate_docs_index.py`; manual dispatch
+**Purpose:** Build the MkDocs site and deploy it to GitHub Pages
+
+- Runs `scripts/generate_docs_index.py`, which copies `README.md`, `CONTRIBUTING.md` and this
+  README into `docs/`
+- Runs `mkdocs gh-deploy`
 
 ### `release.yml` - PyPI Release
 **Triggers:** Push to tags matching `v*` (e.g., v1.5.2)
 **Purpose:** Publish Python package to PyPI
 
 **Jobs:**
-1. **test** - Run full test suite
+
+1. **test** - Run full test suite (calls `test.yml`)
 2. **build-and-publish** - Build and publish to PyPI using OIDC
-3. **create-release** - Create GitHub release with auto-generated notes
+3. **create-release** - Create GitHub release with auto-generated notes. Tags ending in a PEP 440
+    pre-release suffix (`a`, `b` or `rc` and a number, e.g. `v1.6.0rc1`) become GitHub pre-releases
+4. **trigger-binary-builds** - Start `build-binaries.yml` for the tag
 
 ### `build-binaries.yml` - Executable Builds
-**Triggers:** Push to tags matching `v*`, manual dispatch
+**Triggers:** Manual dispatch only: `release.yml` starts it for each version tag, or run it by hand
 **Purpose:** Build platform-specific executables and attach to release
 
 **Jobs:**
-1. **build-macos** - Build macOS application
-   - Runs on: `macos-latest`
-   - Output: `KVM Serial.app` (onedir .app bundle)
-   - Ad-hoc code signing with entitlements (camera access, PyInstaller compatibility)
-   - Creates: ZIP and DMG for distribution
-   - Size: ~331 MB
 
-2. **build-windows** - Build Windows executable
-   - Runs on: `windows-latest`
-   - Output: `kvm-gui.exe` (onefile executable)
-   - Creates: ZIP for distribution
-   - Size: ~150-200 MB (estimated)
+1. **build** - One build matrix job per platform, run in parallel (`fail-fast: false`, so one
+    failure doesn't cancel the others). Each entry sets `platform` and `arch`, which name every
+    file it produces: `KVM-Serial-{version}-{platform}-{arch}.{ext}`.
 
-3. **build-linux** - Build Linux AppImage
-   - Runs on: `ubuntu-latest`
-   - Output: `KVM-Serial-x86_64.AppImage` (portable executable)
-   - Creates: Standalone AppImage for distribution
-   - Installs PyQt5 system dependencies
-   - Size: ~200-250 MB (estimated)
+    | Runner | Platform | Arch | Output |
+    |--------|----------|------|--------|
+    | `macos-15-intel` | macOS | x86_64 | `.dmg` (ad-hoc signed `.app`) |
+    | `macos-latest` | macOS | arm64 | `.dmg` (ad-hoc signed `.app`) |
+    | `windows-latest` | Windows | x86_64 | `.exe` (onefile, signed through SignPath) |
+    | `ubuntu-latest` | Linux | x86_64 | `.AppImage`, `.deb` and `.rpm` |
 
-4. **upload-release-assets** - Upload binaries to release
-   - Waits for all three builds to complete
-   - Downloads all build artifacts
-   - Uploads to the GitHub release created by `release.yml`
+    Every entry checks out the tag, installs Python 3.10 and the package, and runs PyInstaller.
+    Packaging steps then run only on their OS. On Windows, the exe is signed through SignPath
+    Foundation before it is uploaded: tag builds use the `release-signing` policy, which waits
+    for manual approval, and other builds use `test-signing`. These steps run only when the
+    `SIGNPATH_ORGANIZATION_ID` variable is set (see Code Signing Status in `docs/BUILD.md`).
+    Linux packaging is in `scripts/build-appimage.sh`, `scripts/build-deb.sh` and
+    `scripts/build-rpm.sh`.
+
+2. **upload-release-assets** - Upload binaries to release (only when a tag is given)
+    - Waits for every build to succeed
+    - Downloads the `kvm-serial-*` build artifacts (not the unsigned Windows exe)
+    - Generates `SHA256SUMS` over them
+    - Uploads to the GitHub release created by `release.yml`
 
 ## Release Process
 
@@ -64,24 +85,25 @@ When you push a version tag (e.g., `v1.5.2`), the following happens automaticall
 
 ```text
 Tag pushed: v1.5.2
-├─ release.yml
-│  ├─ 1. Run tests
-│  ├─ 2. Build Python package
-│  ├─ 3. Publish to PyPI
-│  └─ 4. Create GitHub Release
-│
-└─ build-binaries.yml
-   ├─ 1. Build macOS app (parallel)
-   ├─ 2. Build Windows exe (parallel)
-   ├─ 3. Build Linux AppImage (parallel)
-   └─ 4. Upload binaries to release
+└─ release.yml
+   ├─ 1. Run tests
+   ├─ 2. Build Python package and publish to PyPI
+   ├─ 3. Create GitHub Release
+   └─ 4. Start build-binaries.yml for the tag
+         ├─ 1. Build matrix: macOS x86_64, macOS arm64, Windows x86_64, Linux x86_64 (parallel)
+         └─ 2. Generate SHA256SUMS and upload binaries to release
 ```
 
 **Result:** GitHub release with:
+
 - Auto-generated release notes
-- macOS: `KVM-Serial-v1.5.2-macOS.zip` and `.dmg`
-- Windows: `KVM-Serial-v1.5.2-Windows.zip`
-- Linux: `KVM-Serial-v1.5.2-x86_64.AppImage`
+- macOS: `KVM-Serial-v1.6.0-macOS-arm64.dmg` and `KVM-Serial-v1.6.0-macOS-x86_64.dmg`
+- Windows: `KVM-Serial-v1.6.0-Windows-x86_64.exe`
+- Linux: `KVM-Serial-v1.6.0-Linux-x86_64.AppImage`, `.deb` and `.rpm`
+- `SHA256SUMS`: checksums of the files above
+
+Asset names follow `KVM-Serial-{version}-{platform}-{arch}.{ext}`; see the comment at the top of
+`build-binaries.yml`.
 
 ## Manual Testing
 
@@ -90,9 +112,12 @@ You can manually trigger the binary builds workflow:
 1. Go to Actions → Build Executable Binaries
 2. Click "Run workflow"
 3. Select branch
-4. Click "Run workflow"
+4. Leave **tag** empty
+5. Click "Run workflow"
 
-This will build binaries but won't create a release (useful for testing).
+With no tag, this builds the selected commit and keeps the binaries as workflow artifacts without
+uploading them to a release (useful for testing). Given a tag, it builds that tag and uploads the
+binaries to its existing GitHub release.
 
 ## Platform-Specific Notes
 
@@ -118,8 +143,9 @@ This will build binaries but won't create a release (useful for testing).
 ## Build Requirements
 
 Each platform runner has:
+
 - Python 3.10
-- All dependencies from `requirements.txt`
+- The package and its dev dependencies (`pip install -e ".[dev]"`)
 - PyInstaller 6.0+ (from dev dependencies)
 
 ## Troubleshooting
@@ -137,7 +163,7 @@ Each platform runner has:
 ### Build fails on Linux
 - Check PyQt5 system dependencies are installed
 - Verify AppImage tools downloaded successfully
-- Ensure `icon.png` exists in `assets/`
+- Ensure `icon.png` exists in `kvm_serial/assets/`
 - Check AppDir structure creation
 
 ### Binaries not attached to release
@@ -149,14 +175,14 @@ Each platform runner has:
 
 - PyPI publishing uses OIDC (no API tokens)
 - Release creation requires `contents: write` permission
-- Workflows only trigger on tags (protected)
+- PyPI publishing and GitHub releases only run for `v*` tags
 
 ### Code Signing
 
 - **macOS**: Builds are ad-hoc signed with entitlements for proper permission handling
-  - Entitlements file: `assets/entitlements.plist`
-  - Signing command: `codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"`
-  - Ad-hoc signatures work for local testing but not for distribution outside GitHub
+    - Entitlements file: `assets/entitlements.plist`
+    - Signing command: `codesign --force --deep --sign - --entitlements assets/entitlements.plist "dist/KVM Serial.app"`
+    - Ad-hoc signatures work for local testing but not for distribution outside GitHub
 - **Windows**: Not currently signed (users will see SmartScreen warnings)
 - **Linux**: AppImage format doesn't require code signing
 

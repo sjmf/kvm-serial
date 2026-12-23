@@ -178,8 +178,8 @@ def save_icon_formats(img, base_path):
         png_images.append(resized)
         print(f"Created: {png_path}")
 
-    # Save main PNG
-    main_png = os.path.join(base_path, "icon.png")
+    # Save main PNG into the package, which ships it as the window icon (kvm.py main())
+    main_png = os.path.join(os.path.dirname(base_path), "kvm_serial", "assets", "icon.png")
     img.save(main_png, "PNG")
     print(f"Created: {main_png}")
 

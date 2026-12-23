@@ -168,6 +168,8 @@ Produced by a real keyboard whose descriptor contains no Report ID item.
 | 6 | Right Alt |
 | 7 | Right GUI / Win |
 
+<a id="mouse-frames"></a>
+
 ### Mouse — CMD `0x83` / `0x88`
 
 Three variants observed, distinguished by LEN and SER. The LEN=`0x08` form is not in the datasheet; see [§Divergences](#divergences-from-the-datasheet).
@@ -274,6 +276,7 @@ Total frame length: 11 bytes (header 2 + cmd 1 + payload 8).
 | 2 | `0x04` | UART link healthy / UC alive |
 
 Common values:
+
 - `0x07` — both devices live on target, HID forwarding works (the only "all green" state)
 - `0x04` — UART up, no target-side enumeration. Reasons include: cable in a DM/DP-less port, target replug pending re-enumeration (see [§Reattach](#re-attach-on-the-ucs-usb-device-side-target-replug)), board-mode dipswitch wrong, or no target host attached
 - `0xFF` — UC's "fully unknown" state. Observed at startup (one or two frames before the UC settles into `0x07` or `0x04`), and during target-side cable yank
@@ -348,7 +351,7 @@ To get `STATUS` back to `0x07` (i.e. devices re-enumerated on the target host), 
 
 State 0 (`0x88`) is the unpaired form; state 1 (`0x83`) is the paired form. The CMD byte switches; the frame payload is identical. Heartbeats run at ~1 s cadence in both states. **Transition trigger:** the UC's `0x12` keep-alive must reflect every PID the LC announced via `0x81` in its `P1`/`P2` fields — receiving any single `0x12` is *not* sufficient. See [§Divergences](#divergences-from-the-datasheet) for how this differs from the datasheet's wording.
 
-> **Capability note: state 0/1 supports relative mouse only.** Although datasheet §4.3 documents the LEN=`0x0A` absolute-mouse frame as a valid state-0/1 LC→UC frame, the UC's frame-forwarding firmware silently drops it. Verified against multiple descriptor variants and against a real CH9329 chip as the LC USB-host source. For absolute cursor positioning, use state 3 or 4. See [§Mouse — CMD `0x83` / `0x88`](#mouse--cmd-0x83--0x88) and [§Divergences](#divergences-from-the-datasheet).
+> **Capability note: state 0/1 supports relative mouse only.** Although datasheet §4.3 documents the LEN=`0x0A` absolute-mouse frame as a valid state-0/1 LC→UC frame, the UC's frame-forwarding firmware silently drops it. Verified against multiple descriptor variants and against a real CH9329 chip as the LC USB-host source. For absolute cursor positioning, use state 3 or 4. See [§Mouse — CMD `0x83` / `0x88`](#mouse-frames) and [§Divergences](#divergences-from-the-datasheet).
 
 ---
 
@@ -376,6 +379,7 @@ Decoded examples of observed values:
 Empirically the UC accepts `Unknown`-protocol values (bits 2,1 = 00) and forwards them correctly, despite the datasheet implying only HID/BIOS are valid.
 
 > **Interpretation (USB HID).** These bits likely map to USB HID's two `SET_PROTOCOL` modes:
+>
 > - `HID` (`01`) → Report Protocol → frame carries an `RID` byte after SER (LEN = `0x0C` keyboard, `0x0A`/`0x08` mouse).
 > - `BIOS` (`10`) → Boot Protocol → fixed-layout 8-byte keyboard / 3-byte mouse report, no `RID`.
 > - `Unknown` (`00`) → device classified as neither (no Report ID item in its descriptor, no boot interface advertised); the UC handles it as fixed-layout, hence the `RID`-less LEN = `0x0B` / `0x07` variants.
@@ -490,9 +494,9 @@ The CH9350 V2.3 datasheet is broadly accurate but in several places contradicts 
 - **Datasheet (§4.3):** documents the LEN=`0x0A`, RID=`0x05` absolute mouse frame as a normal LC→UC frame in state 0/1, alongside the relative variants. The descriptor-announce mechanism (`0x81`) is presented as a general-purpose channel for declaring arbitrary HID Report Descriptors to the UC.
 - **Observed:** the UC accepts the descriptor handshake (the announced descriptor's PID is reflected in `0x12`'s `P1`/`P2` slot, `STATUS` reaches `0x07`, the target host enumerates the device with the expected HID interfaces). But absolute mouse reports never reach the target's input pipeline — the cursor does not move. The same UC accepts and forwards LEN=`0x07`/`0x08` relative-mouse frames and LEN=`0x0B`/`0x0C` keyboard frames immediately, against the same descriptor exchange.
 - **Evidence (multiple sources):**
-  - PoC-generated `0x83 0x0A` frames with several composite-mouse descriptor variants — two-Application TLCs, single Pointer Physical with two reports, with/without `Wheel` declarations, with 0..65535 / 0..32767 / 0..4095 absolute coordinate ranges, with Report IDs `0x02` and `0x05`. Relative reports (RID `0x01`) moved the cursor in every variant; absolute reports (any RID, LEN=`0x0A`) produced no cursor motion at any coordinate, including screen edges.
-  - PoC-generated relative frames using RID `0x04` instead of RID `0x01` against a descriptor declaring both — to test whether the UC's frame validator is RID-pinned independent of frame length. (Result included for completeness; see capture `tmp/sniff/test-abs-LC-5.txt`.)
-  - **Real CH9329 chip** plugged into the LC's USB-host port as the report source. The LC announced the genuine 359-byte CH9329 composite descriptor (`PID=0x29e1`); the UC accepted it (`p2=29e1`, `STATUS=0x07`); the LC forwarded ~80 absolute frames (`57 ab 83 0a 23 05 …`) during stylus activity; the cursor did not move. Repeated across both LC ports.
+    - PoC-generated `0x83 0x0A` frames with several composite-mouse descriptor variants — two-Application TLCs, single Pointer Physical with two reports, with/without `Wheel` declarations, with 0..65535 / 0..32767 / 0..4095 absolute coordinate ranges, with Report IDs `0x02` and `0x05`. Relative reports (RID `0x01`) moved the cursor in every variant; absolute reports (any RID, LEN=`0x0A`) produced no cursor motion at any coordinate, including screen edges.
+    - PoC-generated relative frames using RID `0x04` instead of RID `0x01` against a descriptor declaring both — to test whether the UC's frame validator is RID-pinned independent of frame length. (Result included for completeness; see capture `tmp/sniff/test-abs-LC-5.txt`.)
+    - **Real CH9329 chip** plugged into the LC's USB-host port as the report source. The LC announced the genuine 359-byte CH9329 composite descriptor (`PID=0x29e1`); the UC accepted it (`p2=29e1`, `STATUS=0x07`); the LC forwarded ~80 absolute frames (`57 ab 83 0a 23 05 …`) during stylus activity; the cursor did not move. Repeated across both LC ports.
 - **Interpretation:** the UC's frame-forwarding firmware is hard-bound to a subset of report shapes — relative mouse (LEN=`0x07`/`0x08`) and keyboard (LEN=`0x0B`/`0x0C`). The descriptor handshake forwards descriptor bytes verbatim to the target host for enumeration purposes, but report payloads outside the firmware's expected set are swallowed before reaching the USB device endpoints, regardless of whether the descriptor declares them. The chip's lineage is a BIOS keyboard-and-mouse extender; arbitrary HID classes were apparently never within scope for state-0/1's report path.
 - **Implication:** absolute mouse positioning on a CH9350L UC requires state 3 or state 4 (dipswitch-fixed BIOS modes), where the UC owns the USB device stack with built-in absolute-mouse / digitizer descriptors and frames flow as fixed-format `0x04` packets. State 0/1 cannot be made to support absolute mouse from the LC side alone; this is a UC firmware constraint, not a protocol negotiation issue.
 - **Caveat:** observed against one CH9350L board (single-DM/DP wired port; the same hardware used for all captures in this document). Whether other CH9350L boards or firmware revisions behave differently has not been tested.

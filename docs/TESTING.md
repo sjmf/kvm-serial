@@ -275,7 +275,7 @@ patch("kvm_serial.kvm.KVMQtGui._internal_helper")
 
 ```python
 patch("serial.Serial")   # external library — pre-mocked by conftest, patched before kvm.py imports it
-patch("cv2.cvtColor")    # external library attribute used by the application
+patch("serial.tools.list_ports.comports")  # external library attribute used by the application
 ```
 
 Mock external dependencies, not internal code (except when deliberately isolating units). Note that for names imported into a module via `from x import y`, you must patch them at the application's import point rather than the library — see [Hardware Abstraction Mocking](#2-hardware-abstraction-mocking) for detail.
@@ -308,7 +308,7 @@ self.assertIn(9600, app.baud_rates)
 
 # For booleans
 self.assertFalse(app.keyboard_var)
-self.assertTrue(hasattr(app, "video_worker"))
+self.assertTrue(hasattr(app, "video_item"))
 
 # For None
 self.assertIsNone(app.serial_port)
@@ -322,7 +322,7 @@ After creating the app, verify default values:
 def test_default_values(self):
     app = self.create_kvm_app()
     
-    self.assertEqual(app.target_fps, 30)
+    self.assertIsNone(app.qcamera)
     self.assertFalse(app.keyboard_var)
     self.assertEqual(app.video_var, -1)
 ```
@@ -400,28 +400,28 @@ By placing this in the root `tests/conftest.py`, the mocks apply to all test gro
 
 ### Categories
 
-Tests are organised by feature area:
+GUI tests in `tests/kvm/` are organised by feature area:
 
 1. **Initialization & Configuration** (`test_kvm_init.py`)
-   - Window setup, menu creation, device discovery
+    - Window setup, menu creation, device discovery
 
 2. **Device Management** (`test_kvm_device_mgmt.py`)
-   - Serial port selection, camera enumeration, baud rate configuration, connection error handling
+    - Serial port selection, camera enumeration, baud rate configuration, connection error handling
 
 3. **Settings Persistence** (`test_kvm_settings_persistence.py`)
-   - INI file operations, default value handling, invalid settings recovery
+    - INI file operations, default value handling, invalid settings recovery
 
 4. **Event Handling** (`test_kvm_events.py`)
-   - Mouse coordinate translation, keyboard event processing, focus management
+    - Mouse coordinate translation, keyboard event processing, focus management
 
-5. **Video Processing** (`test_kvm_video.py`)
-   - Frame capture logic, frame rate management, error handling
+5. **Video** (`test_kvm_video.py`)
+    - Opening and switching cameras, waiting for load, viewfinder pixel format selection
 
 6. **Paste** (`test_kvm_paste.py`)
-   - Clipboard-to-remote text transmission, scancode sequencing
+    - Clipboard-to-remote text transmission, scancode sequencing
 
 7. **Screenshot** (`test_kvm_screenshot.py`)
-   - Screen capture and save functionality
+    - Screen capture and save functionality
 
 ### File Naming
 
@@ -543,14 +543,14 @@ Tests run automatically via GitHub Actions (see `.github/workflows/test.yml`). K
 Potential test suite improvements:
 
 1. **Integration Tests**
-   - End-to-end workflows
-   - Settings persistence across restarts
-   - Device reconnection scenarios
+    - End-to-end workflows
+    - Settings persistence across restarts
+    - Device reconnection scenarios
 
 2. **Performance Tests**
-   - Frame rate under load
-   - Memory usage patterns
-   - Serial communication latency
+    - Frame rate under load
+    - Memory usage patterns
+    - Serial communication latency
 
 ## Summary
 

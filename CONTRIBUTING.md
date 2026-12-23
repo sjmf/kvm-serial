@@ -15,6 +15,7 @@ If this project has been useful to you, please consider giving it a star. ⭐️
 - [How to Contribute](#how-to-contribute)
 - [Reporting Bugs](#reporting-bugs)
 - [Pull Requests](#pull-requests)
+- [Responsibility and AI Tools](#responsibility-and-ai-tools)
 - [Testing](#testing)
 - [Documentation](#documentation)
 
@@ -64,35 +65,35 @@ If that's you, read on!
 1. Fork the repository on GitHub
 2. Clone your fork locally:
 
-   ```bash
-   git clone https://github.com/your-username/kvm-serial.git
-   cd kvm-serial
-   ```
+    ```bash
+    git clone https://github.com/your-username/kvm-serial.git
+    cd kvm-serial
+    ```
 
 3. Add the canonical repository to pull upstream changes:
 
-   ```bash
-   git remote add upstream https://github.com/sjmf/kvm-serial.git
-   ```
+    ```bash
+    git remote add upstream https://github.com/sjmf/kvm-serial.git
+    ```
 
 ## Development Setup
 
 To develop the code, there's a few steps to get set up:
 
-1. **Python Environment**: Ensure you have Python 3.8+ installed
+1. **Python Environment**: Ensure you have Python 3.10+ installed
 2. **Install Dependencies and Dev Dependencies**:
 
-   ```bash
-   pip install -e .
-   pip install '.[dev]'
-   ```
+    ```bash
+    pip install -e .
+    pip install '.[dev]'
+    ```
 
 3. **Install Pre-commit Hooks**:
 
-   ```bash
-   pre-commit install
-   pre-commit run --all-files  # Run pre-commit on all files (optional)
-   ```
+    ```bash
+    pre-commit install
+    pre-commit run --all-files  # Run pre-commit on all files (optional)
+    ```
 
 Pre-commit hooks help to ensure that any code contributed follows the code style (`black`).
 
@@ -122,10 +123,10 @@ Open a [new issue](../../issues/new) with a clear, descriptive title that summar
 2. **Fork and Branch**: Create a feature branch from `main`
 3. **Stay Updated**: Regularly sync with upstream:
 
-   ```bash
-   git fetch upstream
-   git rebase upstream/main
-   ```
+    ```bash
+    git fetch upstream
+    git rebase upstream/main
+    ```
 
 #### Pull Request Guidelines
 
@@ -142,6 +143,18 @@ Examples:
 - `feat(video): add support for USB 3.0 cameras`
 - `fix(serial): handle port disconnection gracefully`
 - `docs(readme): update installation instructions`
+
+Don't add `Co-Authored-By` trailers that name an AI tool. Commit history records who is accountable for each change and who holds the rights to it, and an AI tool can be neither: it has no legal standing, and works on behalf of the person operating it. That person is the author. Acknowledge AI tool use in the issue or pull request description instead (see [Responsibility and AI Tools](#responsibility-and-ai-tools)).
+
+## Responsibility and AI Tools
+
+Every contribution to this repository (pull requests, patches, issues and review comments) must have a person who takes responsibility for it. That person must have read and understood the whole contribution. By submitting it, they confirm that they have checked it, and tested any code, and believe it is correct, and they put their own reputation on it. In return, they are listed in releases and commit history as a contributor. Each contribution is reviewed as that person's work, regardless of the tools that helped produce it: "an AI wrote it" doesn't excuse not understanding the contribution properly.
+
+Pull requests must also be small and focused enough that a reviewer can read and understand what is being changed, and test that it is correct, before it is merged. Please remember that low-quality contributions still take the maintainer's time to review.
+
+You're welcome to use AI tools (language models such as ChatGPT, Claude or Copilot) to help you contribute. When an AI tool wrote or substantially shaped any part of a contribution, such as code, tests, documentation or the text of an issue, say so in the pull request description or the issue. Using AI tools will never be the only reason a contribution is turned down.
+
+Honest mistakes are a normal part of contributing: review will point out what needs changing. That said, if someone repeatedly submits work they clearly haven't reviewed, their contributions may no longer be accepted.
 
 ## Testing
 
@@ -179,9 +192,11 @@ Documentation should be updated whenever functionality changes. This includes no
 
 By contributing to this project, you agree that:
 
-- You have authored 100% of the contributed content
+- You take responsibility for 100% of the contributed content
+- You have acknowledged any use of AI tools
 - You have the necessary rights to the content
 - Your contribution may be provided under the project license
+- Your commits name only people as authors and co-authors
 
 ## Questions?
 

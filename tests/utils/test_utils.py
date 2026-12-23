@@ -72,6 +72,15 @@ class TestAsciiToScancode:
         expected = array("B", [0, 0, 0x28, 0, 0, 0, 0, 0])
         assert ascii_to_scancode("\n") == expected
 
+    def test_hash_en_gb_is_unshifted(self):
+        """ISO '#' shares scancode 0x32 with '~'; only '~' needs Shift."""
+        assert ascii_to_scancode("#", layout="en_GB") == array("B", [0, 0, 0x32, 0, 0, 0, 0, 0])
+        assert ascii_to_scancode("~", layout="en_GB") == array("B", [0x02, 0, 0x32, 0, 0, 0, 0, 0])
+
+    def test_hash_en_us_is_shifted_digit_3(self):
+        """ANSI '#' is Shift+3, so it must keep the Shift modifier."""
+        assert ascii_to_scancode("#", layout="en_US") == array("B", [0x02, 0, 0x20, 0, 0, 0, 0, 0])
+
     def test_invalid_char(self):
         """Test invalid character returns zero scancode"""
         expected = array("B", [0, 0, 0, 0, 0, 0, 0, 0])

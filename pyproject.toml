@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kvm-serial"
-version = "1.5.8"
+version = "1.6.0rc3"
 authors = [{ name="Samantha Finnigan", email="1038320+sjmf@users.noreply.github.com" }]
 description = "Python package for controlling remote computers using UART-to-USB-HID bridge chips"
 readme = "README.md"
@@ -48,6 +48,11 @@ Issues = "https://github.com/sjmf/kvm-serial/issues"
 where = ["."]
 include = ["kvm_serial*"]
 
+# The window icon, loaded at runtime (kvm.py main()); other icon formats in assets/ are
+# build-only and not shipped in the package
+[tool.setuptools.package-data]
+kvm_serial = ["assets/icon.png"]
+
 [tool.black]
 line-length = 100
 target-version = ['py310']
@@ -79,6 +84,9 @@ addopts = [
     "--cov-report=lcov:lcov.info"
     ]
 timeout = 5
+markers = [
+    "windows: needs real Win32 APIs; skipped elsewhere, run alone on the Windows CI runner",
+]
 
 
 [tool.coverage.run]

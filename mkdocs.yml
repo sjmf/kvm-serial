@@ -25,11 +25,14 @@ nav:
   - Home: index.md
   - Quick Start: QUICK_START.md
   - Installation: INSTALLATION.md
+  - Updates: UPDATES.md
   - Supported Devices: SUPPORTED_DEVICES.md
   - CH9329 User Guide: CH9329_GUIDE.md
   - CH9350L User Guide: CH9350L_GUIDE.md
   - Keyboard Modes: MODES.md
   - Building: BUILD.md
+  - Code Signing Policy: CODE_SIGNING.md
+  - Video Subsystem: VIDEO.md
   - Testing: TESTING.md
   - CI/CD Workflows: workflows.md
   - Contributing: CONTRIBUTING.md

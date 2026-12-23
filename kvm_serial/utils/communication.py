@@ -10,6 +10,12 @@ try:
 except ImportError:
     termios = None
 
+# Seconds a serial write may block before it fails. macOS disables an event
+# tap whose callback takes about a second, so fail before that. A write to a
+# port nothing reads from (e.g. macOS's Bluetooth-Incoming-Port with no peer)
+# would otherwise block forever.
+WRITE_TIMEOUT_S = 0.5
+
 
 class DataComm(ABC):
     """
@@ -96,13 +102,13 @@ def list_serial_ports():
             else:
                 raise e
 
-    # On macOS, prioritize cu.* ports over usbserial
+    # On macOS, put cu.usbserial-* ports last: the GUI selects the last port by default
     if sys.platform.startswith("darwin"):
         # On macOS, /dev/tty.* are "call-in" devices (used for incoming connections, e.g., modems waiting for a call),
         # and /dev/cu.* are "call-out" devices (used for outgoing connections, e.g., when your program initiates a connection).
         # /dev/cu.* is usually preferred for initiating connections from user programs.
         usbserial_ports = [p for p in result if "cu.usbserial-" in p]
-        # Move cu.usbserial-xxxxxx ports to the start of the list
+        # Move cu.usbserial-xxxxxx ports to the end of the list
         other_ports = [p for p in result if "cu.usbserial-" not in p]
         result = other_ports + usbserial_ports
 
