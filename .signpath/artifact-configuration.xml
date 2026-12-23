@@ -7,15 +7,21 @@
   exe with actions/upload-artifact, which zips it, so the root element is <zip-file>.
 
   The version parameter comes from the workflow's signing request (pyproject.toml version,
-  e.g. 1.6.0rc2). product-name and product-version must match the version resource that
-  kvm-gui.spec embeds, or SignPath refuses to sign.
+  e.g. 1.6.0rc2). The pe-file attributes must match the version resource that kvm-gui.spec
+  embeds, or SignPath refuses to sign. copyright is not checked: its year range would need
+  changing here every time it changes in the spec.
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="KVM-Serial-*-Windows-x86_64.exe" product-name="KVM Serial" product-version="${version}">
+    <pe-file path="KVM-Serial-*-Windows-x86_64.exe"
+             product-name="KVM Serial"
+             product-version="${version}"
+             file-version="${version}"
+             company-name="Samantha Finnigan"
+             original-filename="kvm-gui.exe">
       <authenticode-sign description="KVM Serial" description-url="https://github.com/sjmf/kvm-serial" />
     </pe-file>
   </zip-file>
