@@ -1,106 +1,113 @@
-import pytest
-import termios
-from unittest.mock import patch
-from kvm_serial.utils.communication import list_serial_ports
+import logging
+from unittest.mock import MagicMock
 
-from tests._utilities import MockSerial, mock_serial
+import pytest
+
+# Patch attributes on the module object itself, so the patches always apply to
+# the module that list_serial_ports() belongs to.
+from kvm_serial.utils import communication
+
+
+class FakeSerialException(Exception):
+    """Stand-in for serial.SerialException, which conftest.py mocks as plain Exception.
+
+    With plain Exception, the first `except` in list_serial_ports() would catch everything.
+    """
+
+
+# list_serial_ports() recognises termios.error by its name and module, so a stand-in
+# lets the test run on Windows, where termios doesn't exist.
+FakeTermiosError = type("error", (Exception,), {"__module__": "termios"})
+
+
+@pytest.fixture
+def fake_ports(monkeypatch):
+    """Return a function that sets the enumerated ports.
+
+    It takes a dict of port name to the exception raised on opening it (None if it
+    opens), and returns the mock that replaces Serial.
+    """
+    monkeypatch.setattr(communication, "SerialException", FakeSerialException)
+    monkeypatch.setattr(communication, "termios", MagicMock())
+    monkeypatch.setattr(communication.sys, "platform", "linux")
+
+    def _fake_ports(ports):
+        def open_port(port):
+            if ports[port] is not None:
+                raise ports[port]
+            return MagicMock()
+
+        infos = [MagicMock(device=port) for port in ports]
+        serial = MagicMock(side_effect=open_port)
+        monkeypatch.setattr(communication.list_ports, "comports", lambda: infos)
+        monkeypatch.setattr(communication, "Serial", serial)
+        return serial
+
+    return _fake_ports
 
 
 class TestListSerialPorts:
-    """Test suite for the cross-platform list_serial_ports() helper.
+    """Test suite for the cross-platform list_serial_ports() helper."""
 
-    All tests in this suite are currently skipped — they predate the move to
-    pyserial's list_ports API and need rewriting to mock that surface rather
-    than the prior glob-based enumeration. Kept in place as a TODO marker.
-    """
+    def test_no_ports(self, fake_ports):
+        fake_ports({})
+        assert communication.list_serial_ports() == []
 
-    # TODO: fix to correctly use mock.
-    @pytest.mark.skip("Broken: serial.Serial imported; fix to use mock.")
-    @patch("kvm_serial.utils.communication.glob.glob")
-    @patch("serial.Serial", MockSerial)
-    @patch("kvm_serial.utils.communication.sys.platform", "darwin")
-    def test_list_serial_ports_osx(self, mock_glob):
-        """Test serial port enumeration on macOS/OSX.
+    def test_returns_ports_that_open(self, fake_ports):
+        """Ports that open are returned in the order pyserial lists them."""
+        ports = ["/dev/ttyUSB0", "/dev/ttyACM0", "/dev/ttyS0"]
+        serial = fake_ports(dict.fromkeys(ports))
 
-        Verifies re-ordering functionality (usbserial devices come last)
-        """
+        assert communication.list_serial_ports() == ports
+        assert [call.args for call in serial.call_args_list] == [(port,) for port in ports]
 
-        mock_glob.return_value = ["/dev/cu.usbserial-1234", "/dev/cu.Bluetooth-123"]
-        ports = list_serial_ports()
-        # Should return ports with those matching cu.usbserial* last.
-        assert len(ports) == 2
-        assert ports == ["/dev/cu.Bluetooth-123", "/dev/cu.usbserial-1234"]
+    def test_closes_ports_after_checking_them(self, fake_ports, monkeypatch):
+        fake_ports({"/dev/ttyUSB0": None})
+        opened = MagicMock()
+        monkeypatch.setattr(communication, "Serial", MagicMock(return_value=opened))
 
-    # TODO: fix to correctly use mock.
-    @pytest.mark.skip("Broken: serial.Serial imported; fix to use mock.")
-    @patch("kvm_serial.utils.communication.glob.glob")
-    @patch("serial.Serial", MockSerial)
-    @patch("kvm_serial.utils.communication.sys.platform", "linux")
-    def test_list_serial_ports_linux(self, mock_glob):
-        """Test serial port enumeration on Linux.
+        communication.list_serial_ports()
 
-        Tests detection of various Linux serial devices:
-        - /dev/ttyUSB* (USB-Serial adapters)
-        - /dev/ttyACM* (USB ACM devices)
-        - /dev/ttyS* (Built-in serial ports)
-        """
-        mock_glob.return_value = ["/dev/ttyUSB0", "/dev/ttyACM0", "/dev/ttyS0"]
-        ports = list_serial_ports()
-        assert ports == mock_glob.return_value
+        opened.close.assert_called_once_with()
 
-    # TODO: fix to correctly use mock.
-    @pytest.mark.skip("Broken: serial.Serial imported; fix to use mock.")
-    @patch("serial.Serial", MockSerial)
-    @patch("kvm_serial.utils.communication.sys.platform", "win32")
-    def test_list_serial_ports_windows(self, mock_serial):
-        """Test serial port enumeration on Windows.
+    @pytest.mark.parametrize(
+        "error",
+        [FakeSerialException("in use"), OSError("no such device")],
+        ids=["SerialException", "OSError"],
+    )
+    def test_drops_ports_that_do_not_open(self, fake_ports, caplog, error):
+        fake_ports({"COM1": None, "COM2": error, "COM3": None})
 
-        Tests COM port detection by:
-        1. Simulating available ports (COM1, COM3)
-        2. Simulating unavailable ports (COM2)
-        3. Verifying correct port enumeration and ordering
+        with caplog.at_level(logging.ERROR):
+            assert communication.list_serial_ports() == ["COM1", "COM3"]
 
-        Uses side_effect to control port availability through SerialException.
-        """
+        assert f"COM2 could not be opened: {error}" in caplog.text
 
-        # Pretend COM1 and COM3 exist, but not COM2
-        _unpatched_init = MockSerial.__init__
+    def test_termios_error_keeps_port(self, fake_ports, caplog):
+        """The port exists but rejects the default baud rate, so another may work."""
+        fake_ports({"/dev/ttyUSB0": FakeTermiosError("Invalid argument")})
 
-        def mock_serial_init(self, port=None):
-            from serial import SerialException
+        with caplog.at_level(logging.WARNING):
+            assert communication.list_serial_ports() == ["/dev/ttyUSB0"]
 
-            if port not in ["COM1", "COM3"]:
-                raise SerialException(f"Could not open port {port}")
-            _unpatched_init(self, port)
+        assert "/dev/ttyUSB0 didn't open at 9600 baud" in caplog.text
 
-        mock_serial.side_effect = mock_serial_init
+    def test_other_exceptions_are_raised(self, fake_ports):
+        fake_ports({"/dev/ttyUSB0": RuntimeError("Simulated critical error")})
 
-        with patch.object(MockSerial, "__init__", mock_serial_init):
-            ports = list_serial_ports()
-            assert ports == ["COM1", "COM3"]
-            assert "COM2" not in ports
-            assert len(ports) == 2
+        with pytest.raises(RuntimeError, match="Simulated critical error"):
+            communication.list_serial_ports()
 
-    # TODO: fix to correctly use mock.
-    @pytest.mark.skip("Broken: serial.Serial imported; fix to use mock.")
-    @patch("kvm_serial.utils.communication.serial.Serial")
-    @patch("kvm_serial.utils.communication.glob.glob")
-    @patch("kvm_serial.utils.communication.sys.platform", "linux")
-    def test_exceptions(self, mock_glob, mock_serial):
-        """Test exceptions are raised when they should be:
-        #L116 - termios.error
-        #L119 - Exception
-        """
-        mock_glob.return_value = ["/dev/ttyUSB0"]
+    @pytest.mark.parametrize(
+        "platform, expected",
+        [
+            # The GUI selects the last port by default, so the adapter goes last.
+            ("darwin", ["/dev/cu.Bluetooth-123", "/dev/cu.usbserial-1234"]),
+            ("linux", ["/dev/cu.usbserial-1234", "/dev/cu.Bluetooth-123"]),
+        ],
+    )
+    def test_usbserial_ports_come_last_on_macos(self, fake_ports, monkeypatch, platform, expected):
+        fake_ports({"/dev/cu.usbserial-1234": None, "/dev/cu.Bluetooth-123": None})
+        monkeypatch.setattr(communication.sys, "platform", platform)
 
-        # Test termios error case
-        mock_serial.side_effect = termios.error("Simulated termios error")
-        ports = list_serial_ports()
-        # Verify port is still added despite termios error
-        assert ports == ["/dev/ttyUSB0"]
-
-        mock_serial.reset_mock()
-        mock_serial.side_effect = Exception("Simulated critical error")
-        with pytest.raises(Exception) as exc_info:
-            list_serial_ports()
-        assert "Simulated critical error" in str(exc_info.value)
+        assert communication.list_serial_ports() == expected
