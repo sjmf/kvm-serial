@@ -5,7 +5,10 @@ pynput>=1.8.1
 screeninfo>=0.6.7
 # GUI (QtMultimedia is required for video capture; on Debian/Ubuntu also install
 # python3-pyqt5.qtmultimedia and libqt5multimedia5-plugins)
-pyqt5>=5.15.11
+# PyQt5 5.15.12's macOS wheels embed an empty qt.conf, so Qt can't find its own plugins
+# (QLibraryInfo reports a path next to the running program instead of PyQt5/Qt5)
+pyqt5>=5.15.11; sys_platform != "darwin"
+pyqt5>=5.15.11,!=5.15.12; sys_platform == "darwin"
 toml>=0.10.2
 # Update check: verify HTTPS against the operating system's certificate store, so CA
 # distrust shipped in OS updates applies (Qt 5's own TLS can't load OpenSSL 3 on Linux)
